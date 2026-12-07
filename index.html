@@ -1,0 +1,480 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Catálogo Amor em Topo</title>
+<meta name="description" content="Topos de bolo, kits festa, caixinhas, ímãs e quadros em camadas feitos à mão. Peça pelo WhatsApp.">
+<meta property="og:type" content="website">
+<meta property="og:title" content="Catálogo Amor em Topo">
+<meta property="og:description" content="Topos, kits e lembranças do jeitinho da sua festa. Feito à mão, com arte aprovada antes de produzir.">
+<meta property="og:image" content="img/hero.jpg">
+<meta name="theme-color" content="#d9446f">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Ccircle cx='32' cy='32' r='32' fill='%23d9446f'/%3E%3Ctext x='32' y='44' font-family='Georgia,serif' font-style='italic' font-size='36' fill='white' text-anchor='middle'%3EA%3C/text%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,600;1,600&family=Poppins:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE: carinhoso, de ateliê, direto ao preço
+   IDEA: um catálogo de vitrine de papelaria, cada seção uma prateleira
+   PICTURE: as fotos reais dos trabalhos e as prévias dos kits
+   COLOUR and TYPE: rosa Amor em Topo dominante, creme rosado, ameixa como tinta; Playfair itálico + Poppins
+   LAYOUT: faixas largas alternando fundo, cards de preço, tabela avulsa, fecho escuro com contato */
+:root{color-scheme:light dark;
+--bg:light-dark(#fdf3f3,#1d1418);--bg2:light-dark(#f9e3e8,#2a1c22);--card:light-dark(#fff,#2f2128);
+--ink:light-dark(#3a2632,#f6e9ee);--soft:light-dark(#6e5862,#cbb6bf);--rose:#d9446f;--roseInk:light-dark(#b8325a,#ff8fae);
+--gold:#f2b94a;--line:light-dark(#f0d6dd,#43303a);--plum:#3a2632}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Poppins,system-ui,sans-serif;overflow-x:clip}
+img{display:block;width:100%;height:100%;object-fit:cover}
+h1,h2,h3{font-family:"Playfair Display",Georgia,serif;font-weight:600;line-height:1.08;text-wrap:balance;margin:0}
+h1{font-size:clamp(36px,6vw,58px)}h1 em{color:var(--roseInk)}
+h2{font-size:clamp(28px,4vw,42px)}h3{font-size:22px}
+p{margin:.4em 0}.lead{color:var(--soft);max-width:60ch}
+.band{padding:clamp(32px,5vw,72px) max(5vw,16px)}.in{max-width:1180px;margin:0 auto}
+.alt{background:var(--bg2)}
+.kick{color:var(--roseInk);font-weight:600;font-size:14px;margin-bottom:6px}
+html{scroll-padding-top:72px;scroll-behavior:smooth}
+@media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
+/* topo */
+header{position:sticky;top:0;z-index:5;background:color-mix(in srgb,var(--bg) 92%,transparent);backdrop-filter:blur(8px);border-bottom:1px solid var(--line)}
+.bar{max-width:1180px;margin:0 auto;display:flex;align-items:center;gap:16px;padding:10px max(5vw,16px);flex-wrap:wrap}
+.logo{display:flex;align-items:center;gap:10px;font-weight:600;text-decoration:none;color:var(--ink)}
+.logo b{width:38px;height:38px;border-radius:50%;background:var(--rose);color:#fff;display:grid;place-items:center;font-family:"Playfair Display";font-style:italic;font-size:20px}
+nav{display:flex;gap:4px;overflow-x:auto;flex:1}
+nav a{flex:none;color:var(--ink);text-decoration:none;font-size:14px;padding:8px 10px;border-radius:20px}
+nav a:hover,nav a:focus-visible{background:var(--bg2)}
+.btn{display:inline-flex;align-items:center;gap:8px;min-height:44px;padding:10px 20px;border-radius:30px;background:var(--rose);color:#fff;font-weight:600;text-decoration:none;border:0;font:600 15px Poppins,sans-serif;cursor:pointer}
+.btn.ghost{background:transparent;color:var(--ink);border:1.5px solid var(--ink)}
+.btn:focus-visible,button:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
+/* hero */
+.hero .in{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,.9fr);gap:clamp(24px,4vw,56px);align-items:center}
+.hero figure{margin:0;aspect-ratio:5/6;border-radius:28px;overflow:hidden;box-shadow:0 24px 50px -20px #8a2d4b66;position:relative}
+.hero figcaption{position:absolute;left:14px;bottom:14px;background:var(--plum);color:#fff;padding:8px 14px;border-radius:14px;font-size:14px}
+.chips{display:flex;flex-wrap:wrap;gap:10px;margin:22px 0}
+.chip{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:10px 14px;font-size:14px}
+.row{display:flex;gap:12px;flex-wrap:wrap}
+.slider .track{display:flex;height:100%;overflow-x:auto;scroll-snap-type:x mandatory;scrollbar-width:none}
+.slider .track::-webkit-scrollbar{display:none}
+.slide{flex:0 0 100%;height:100%;scroll-snap-align:start;position:relative}
+.slide figcaption{position:absolute;left:14px;bottom:44px;background:var(--plum);color:#fff;padding:8px 14px;border-radius:14px;font-size:14px}
+.arr{position:absolute;top:50%;transform:translateY(-50%);width:44px;height:44px;border-radius:50%;border:0;background:#fffe;color:var(--plum);font-size:28px;line-height:1;cursor:pointer;box-shadow:0 4px 14px #0003}
+.arr.prev{left:10px}.arr.next{right:10px}
+.dots{position:absolute;left:0;right:0;bottom:14px;display:flex;justify-content:center;gap:6px}
+.dots button{width:10px;height:10px;border-radius:50%;border:0;padding:0;background:#fff9;cursor:pointer}
+.dots button[aria-current=true]{background:#fff;width:24px;border-radius:6px}
+.feats{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-top:18px}
+.feat{background:var(--card);border:1px solid var(--line);border-left:4px solid var(--rose);border-radius:14px;padding:12px 14px}
+.feat b{display:block;font-weight:600}.feat small{color:var(--soft);font-size:13px}
+.pair figure img{object-position:center}
+.topos{align-items:start}
+.stackpics{grid-template-columns:1fr!important;margin-top:0}
+.stackpics figure{aspect-ratio:5/4}
+.pi{flex-wrap:wrap}
+@media(max-width:700px){.stackpics{grid-template-columns:1fr 1fr!important}.stackpics figure{aspect-ratio:4/5}}
+.boxslider{margin:0;border-radius:24px;overflow:hidden;aspect-ratio:1;position:relative;background:#fff6ee}
+.boxslider .slide img{object-fit:contain}
+.boxslider .dots button{background:#d9446f55}.boxslider .dots button[aria-current=true]{background:var(--rose)}
+.ptab{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:16px 18px;margin-top:14px}
+.ph{display:flex;align-items:center;gap:10px;flex-wrap:wrap}.ph b{font-weight:600;font-size:17px}
+.sz{background:var(--gold);color:#3a2632;font-weight:600;font-size:13px;border-radius:12px;padding:2px 10px}
+.new{background:var(--rose);color:#fff;font-weight:600;font-size:12px;border-radius:12px;padding:2px 10px}
+.ptab td small{display:block;color:var(--soft);font-size:12px}
+.ptab td:last-child{color:var(--roseInk)}
+.pair .wide{grid-column:1/-1;aspect-ratio:1;max-width:420px;width:100%;justify-self:center}
+.imgrid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:18px;margin-top:26px}
+.imgrid .ph{aspect-ratio:1}
+.phd{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.ptab td small,.imgrid td small{display:block;color:var(--soft);font-size:12px;font-weight:400}
+.imgrid td:last-child{color:var(--roseInk)}
+@media(max-width:900px){.imgrid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:600px){.imgrid{grid-template-columns:1fr}}
+.qslider{margin:28px auto 0;max-width:560px;aspect-ratio:4/5;border-radius:24px;overflow:hidden;position:relative}
+.btn.wa{background:#1fa855}.btn.wa:hover{background:#178a45}
+.acts{display:flex;gap:10px;flex-wrap:wrap;margin-top:auto}
+.card .acts button{margin-top:0}
+a.want{align-self:flex-start;margin-top:12px}
+.hero figure.slider{aspect-ratio:4/5}
+.slide{background:var(--bg2)}
+.slide img{object-fit:contain}
+.slide figcaption{bottom:40px}
+.btn{white-space:nowrap}
+@media(max-width:700px){.hero figure.slider{aspect-ratio:4/5}.hero .row .btn{padding:10px 14px;font-size:15px}}
+@media(max-width:600px){.qslider{aspect-ratio:4/5}.stackpics figure,.pair figure{aspect-ratio:auto}.pair figure img,.stackpics figure img{height:auto}}
+/* como pedir */
+.steps{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px;margin-top:24px}
+.step{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:18px}
+.step span{font-family:"Playfair Display";font-size:30px;color:var(--roseInk)}
+.note{background:light-dark(#fbefd6,#3a2f1d);border-radius:18px;padding:16px 20px;margin-top:18px;font-size:15px}
+/* cards */
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:18px;margin-top:26px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:22px;overflow:hidden;display:flex;flex-direction:column}
+.card .ph{aspect-ratio:4/3;background:var(--bg2)}
+.card .bd{padding:18px 20px 20px;display:flex;flex-direction:column;gap:8px;flex:1}
+.top{display:flex;justify-content:space-between;align-items:flex-start;gap:10px}
+.price{background:light-dark(#fde3ea,#4a2330);color:var(--roseInk);border-radius:14px;padding:6px 12px;font:600 20px "Playfair Display",serif;white-space:nowrap}
+.price small{display:block;font:500 11px Poppins;color:var(--soft)}
+.tag{font-size:12px;font-weight:600;color:var(--roseInk)}
+.lbl{font-size:12px;font-weight:600;color:var(--soft);margin-top:6px}
+.card ul{margin:0;padding-left:18px}
+.card button{margin-top:auto;align-self:flex-start;background:var(--plum);color:#fff;border:0;border-radius:24px;min-height:44px;padding:8px 18px;font:500 14px Poppins;cursor:pointer}
+.save{font-size:13px;color:var(--soft)}
+.best{outline:2px solid var(--rose)}
+/* lista de preços */
+.split{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:clamp(20px,4vw,48px);align-items:center}
+.split figure{margin:0;border-radius:24px;overflow:hidden;aspect-ratio:4/3}
+.plist{display:grid;gap:10px;margin-top:18px}
+.pi{display:flex;justify-content:space-between;gap:14px;align-items:center;background:var(--card);border:1px solid var(--line);border-radius:16px;padding:14px 18px}
+.pi b{font-weight:600}.pi small{display:block;color:var(--soft);font-size:13px}
+.pi .v{font:600 20px "Playfair Display";color:var(--roseInk);white-space:nowrap}
+table{width:100%;border-collapse:collapse;margin-top:12px}
+td{padding:10px 4px;border-bottom:1px solid var(--line)}td:last-child{text-align:right;white-space:nowrap;font-weight:600}
+.box{background:var(--card);border:1px solid var(--line);border-radius:22px;padding:22px}
+.pair{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin-top:16px}
+.pair figure{margin:0;border-radius:18px;overflow:hidden;aspect-ratio:1}
+/* fecho */
+footer{background:var(--plum);color:#f6e9ee}
+footer .in{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,1fr);gap:32px;align-items:center}
+footer h2{color:#fff}footer p{color:#e7cfd8}
+.fine{font-size:13px;color:#cbb6bf;text-align:center;padding:16px;background:#2c1c25}
+.center{text-align:center}.center .lead{margin-inline:auto}
+.kitpics{grid-template-columns:repeat(3,minmax(0,1fr));margin-top:28px}.kitpics figure{aspect-ratio:1080/910}
+.top{flex-wrap:wrap}
+@media(max-width:1000px){.hero .in{gap:28px}.split{gap:28px}}
+@media(max-width:860px){.steps{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:700px){.kitpics{grid-template-columns:1fr 1fr}.kitpics figure:last-child{grid-column:1/-1;max-width:520px;width:100%;justify-self:center}
+.bar{gap:10px}.logo{font-size:15px}.bar .btn{min-height:40px;padding:8px 16px;font-size:14px;margin-left:auto}
+footer .row .btn{flex:1;justify-content:center}.hero .in,.split,footer .in{grid-template-columns:1fr}.hero figure{aspect-ratio:4/3}nav{order:3;flex-basis:100%}}
+@media(max-width:600px){.steps{grid-template-columns:1fr}.pair{grid-template-columns:1fr 1fr}
+.hero .row .btn{flex:1;justify-content:center}.chips{gap:8px}.chip{font-size:13px;padding:8px 12px}
+.pi{padding:12px 14px}.pi .v{font-size:18px}.card .bd{padding:16px}.slide figcaption{font-size:13px;left:10px;right:10px;width:fit-content}
+.arr{width:40px;height:40px;font-size:24px}}
+@media(max-width:420px){.feats{grid-template-columns:1fr}.kitpics{grid-template-columns:1fr}}
+@media(max-width:480px){.hsm{display:none}.bar{padding-top:8px;padding-bottom:6px}}
+</style>
+</head>
+<body>
+<header><div class="bar">
+  <a class="logo" href="#inicio"><b>A</b>Amor em Topo</a>
+  <nav aria-label="Seções">
+    <a href="#novidades">Novidades</a><a href="#kits">Kit Festa</a><a href="#topos">Topos</a><a href="#caixinhas">Caixinhas</a><a href="#imas">Ímãs</a><a href="#empresas">Empresas</a><a href="#quadros">Quadros</a>
+  </nav>
+  <a class="btn wa" href="https://w.app/gcesfn"><span class="hsm">Falar no&nbsp;</span>WhatsApp</a>
+</div></header>
+
+<section class="band hero" id="inicio"><div class="in">
+  <div>
+    <div class="kick">Ateliê de papelaria criativa • feito à mão</div>
+    <h1>Topos, kits e <em>lembranças</em> do jeitinho da sua festa.</h1>
+    <p class="lead">Cada peça é cortada e montada à mão, com o tema, o nome e a história de quem vai comemorar. Escolha o produto, conte a sua ideia e aprove a arte antes da produção.</p>
+    <div class="chips"><span class="chip">100% personalizado</span><span class="chip">Feito à mão, camada por camada</span><span class="chip">Arte aprovada antes de produzir</span></div>
+    <div class="row"><a class="btn wa" href="https://w.app/gcesfn">Falar no WhatsApp</a><a class="btn" href="#kits">Ver os kits</a></div>
+  </div>
+  <figure class="slider" aria-roledescription="carrossel" aria-label="Topos feitos no ateliê">
+    <div class="track" id="track"></div>
+    <button type="button" class="arr prev" aria-label="Topo anterior">‹</button>
+    <button type="button" class="arr next" aria-label="Próximo topo">›</button>
+    <div class="dots" id="dots"></div>
+  </figure>
+</div></section>
+
+<section class="band alt" id="como"><div class="in">
+  <div class="kick">Como pedir</div>
+  <h2>Um pedido simples, do começo ao fim.</h2>
+  <div class="steps">
+    <div class="step"><span>1</span><h3>Escolha o produto</h3><p>Kit, topo, caixinhas, ímãs ou quadro.</p></div>
+    <div class="step"><span>2</span><h3>Conte o tema</h3><p>Mande nome, idade, cores e foto, se quiser.</p></div>
+    <div class="step"><span>3</span><h3>Aprove a arte</h3><p>Você confere tudo antes de entrar em produção.</p></div>
+    <div class="step"><span>4</span><h3>Receba pronto</h3><p>Embalado com carinho, no prazo combinado.</p></div>
+  </div>
+  <div class="note"><b>Antes de começar:</b> 50% de sinal para reservar a data na agenda do ateliê. Produção e envio em até 3 dias úteis após a aprovação da arte. Entrega ou retirada a combinar.</div>
+</div></section>
+
+<section class="band alt" id="novidades"><div class="in">
+  <div class="center">
+    <div class="kick">Novidades • lembrancinhas personalizadas</div>
+    <h2>Chegaram novidades para a sua festa.</h2>
+    <p class="lead">Todas com o tema, o nome e a idade de quem vai comemorar. Produção em até 3 dias úteis depois que você manda os dados. Imagens ilustrativas: a arte é criada no tema da sua festa.</p>
+  </div>
+  <div class="imgrid">
+    <article class="card">
+      <div class="ph"><img loading="lazy" src="img/n_kit.jpg" alt="Ilustração do Kit Só um Bolinho com topo e toppers"></div>
+      <div class="bd">
+        <div class="phd"><h3>Kit Só um Bolinho</h3><span class="sz">festa em casa</span><span class="new">novidade</span></div>
+        <p class="save">Tudo no tema para a mesa do bolinho. O completo vem com topo, 20 toppers, bandeirola, plaquinhas e tags.</p>
+        <table><tbody><tr><td>Básico</td><td>R$ 28,90</td></tr><tr><td>Completo</td><td>R$ 47,90</td></tr></tbody></table>
+        <a class="btn wa want" data-want="Kit Só um Bolinho. Básico ou completo: , tema: , nome e idade: ">Quero esse</a>
+      </div>
+    </article>
+    <article class="card">
+      <div class="ph"><img loading="lazy" src="img/n_toppers.jpg" alt="Ilustração de toppers redondos para docinhos"></div>
+      <div class="bd">
+        <div class="phd"><h3>Toppers para docinhos</h3><span class="sz">3 ou 4 cm</span><span class="new">novidade</span></div>
+        <p class="save">Tags redondas com o tema, nome e idade, para brigadeiros e doces finos.</p>
+        <table><tbody><tr><td>30 unidades <small>3 cm · 4 cm</small></td><td>R$ 17,90 · R$ 20,90</td></tr><tr><td>50 unidades</td><td>R$ 20,90 · R$ 23,90</td></tr><tr><td>100 unidades</td><td>R$ 23,90 · R$ 29,90</td></tr></tbody></table>
+        <a class="btn wa want" data-want="Toppers para docinhos. Tamanho: , quantidade: , tema: ">Quero esse</a>
+      </div>
+    </article>
+    <article class="card">
+      <div class="ph"><img loading="lazy" src="img/n_formatura.jpg" alt="Ilustração de ímãs de formatura ABC com foto e nome"></div>
+      <div class="bd">
+        <div class="phd"><h3>Formatura ABC</h3><span class="sz">ímã com foto 7 x 10 cm</span><span class="new">novidade</span></div>
+        <p class="save">Lembrancinha com a foto e o nome de cada formando, a turma e a escola.</p>
+        <table><tbody><tr><td>10 unidades</td><td>R$ 26,90</td></tr><tr><td>20 unidades</td><td>R$ 41,90</td></tr><tr><td>30 unidades</td><td>R$ 56,90</td></tr><tr><td>50 unidades</td><td>R$ 79,90</td></tr></tbody></table>
+        <a class="btn wa want" data-want="Lembrancinha Formatura ABC. Quantidade: , turma e escola: ">Quero esse</a>
+      </div>
+    </article>
+    <article class="card">
+      <div class="ph"><img loading="lazy" src="img/n_minical.jpg" alt="Ilustração de mini calendários 2027 com ímã"></div>
+      <div class="bd">
+        <div class="phd"><h3>Mini calendário 2027</h3><span class="sz">5 x 10 cm com ímã</span><span class="new">novidade</span></div>
+        <p class="save">Arte com nome, tema ou foto e o bloquinho com os 12 meses de 2027. Lembrancinha que fica o ano todo.</p>
+        <table><tbody><tr><td>20 unidades</td><td>R$ 46,90</td></tr><tr><td>30 unidades</td><td>R$ 63,90</td></tr><tr><td>50 unidades</td><td>R$ 98,90</td></tr></tbody></table>
+        <a class="btn wa want" data-want="Mini calendário 2027 lembrancinha. Quantidade: , tema e nome: ">Quero esse</a>
+      </div>
+    </article>
+    <article class="card">
+      <div class="ph"><img loading="lazy" src="img/n_calfoto.jpg" alt="Ilustração de calendário 2027 com foto da família"></div>
+      <div class="bd">
+        <div class="phd"><h3>Calendário com foto</h3><span class="sz">10 x 15 cm com ímã</span><span class="new">novidade</span></div>
+        <p class="save">A foto preferida da família com os 12 meses de 2027. Presente lindo para avós e padrinhos.</p>
+        <table><tbody><tr><td>1 unidade</td><td>R$ 16,90</td></tr><tr><td>5 unidades</td><td>R$ 25,90</td></tr><tr><td>10 unidades</td><td>R$ 38,90</td></tr></tbody></table>
+        <a class="btn wa want" data-want="Calendário 2027 com foto 10x15. Quantidade: ">Quero esse</a>
+      </div>
+    </article>
+    <article class="card">
+      <div class="ph"><img loading="lazy" src="img/n_livrinho.jpg" alt="Ilustração de livrinhos de colorir personalizados"></div>
+      <div class="bd">
+        <div class="phd"><h3>Livrinho de colorir</h3><span class="sz">10 x 14 ou A5</span><span class="new">novidade</span></div>
+        <p class="save">Capa com o nome e o tema da festa e 8 páginas de desenhos para colorir.</p>
+        <table><tbody><tr><td>10 unidades <small>10x14 · A5</small></td><td>R$ 26,90 · R$ 58,90</td></tr><tr><td>20 unidades</td><td>R$ 41,90 · R$ 104,90</td></tr><tr><td>30 unidades</td><td>R$ 57,90 · R$ 151,90</td></tr></tbody></table>
+        <a class="btn wa want" data-want="Livrinho de colorir. Tamanho: , quantidade: , tema e nome: ">Quero esse</a>
+      </div>
+    </article>
+    <article class="card">
+      <div class="ph"><img loading="lazy" src="img/n_adesivos.jpg" alt="Ilustração de adesivos redondos personalizados"></div>
+      <div class="bd">
+        <div class="phd"><h3>Adesivos personalizados</h3><span class="sz">4 x 4 ou 5 x 5 cm</span><span class="new">novidade</span></div>
+        <p class="save">Redondos, com recorte perfeito, com o tema da festa ou a sua logo. Ótimos para potes e embalagens.</p>
+        <table><tbody><tr><td>50 unidades <small>4x4 · 5x5</small></td><td>R$ 20,90 · R$ 24,90</td></tr><tr><td>100 unidades</td><td>R$ 27,90 · R$ 31,90</td></tr><tr><td>200 unidades</td><td>R$ 39,90 · R$ 51,90</td></tr></tbody></table>
+        <a class="btn wa want" data-want="Adesivos personalizados. Tamanho: , quantidade: , arte: ">Quero esse</a>
+      </div>
+    </article>
+  </div>
+</div></section>
+
+<section class="band" id="kits"><div class="in">
+  <div class="center"><div class="kick">Kit Festa • pronto para montar</div>
+  <h2>A mesa da festa pronta numa caixa só.</h2>
+  <p class="lead">Ideal para festa em casa e mesversário. Tudo no mesmo tema, com o nome da criança, pronto para montar.</p></div>
+  <div class="grid" id="kitCards" style="max-width:560px;margin-inline:auto"></div>
+  <div class="pair kitpics">
+    <figure><img loading="lazy" src="img/kit_safari.jpg" alt="Prévia do kit no tema Safari"></figure>
+    <figure><img loading="lazy" src="img/kit_arca.jpg" alt="Prévia do kit no tema Arca de Noé"></figure>
+    <figure><img loading="lazy" src="img/kit_heroi.jpg" alt="Prévia do kit no tema Super-Herói"></figure>
+  </div>
+  <p class="save" style="text-align:center">Prévias ilustradas de três temas. Fazemos o kit no tema que você escolher.</p>
+</div></section>
+
+<section class="band alt" id="topos"><div class="in split topos">
+  <div class="pair stackpics">
+    <figure><img loading="lazy" src="img/t_bailarina.jpg" alt="Bailarina em camadas de papel na mão"></figure>
+    <figure><img loading="lazy" src="img/t_camadas.jpg" alt="Bailarina vista de lado mostrando a dupla camada de papel"></figure>
+  </div>
+  <div>
+    <div class="kick">Topos de bolo</div>
+    <h2>O topo certo para o bolo dos sonhos.</h2>
+    <p class="lead">Cada peça é impressa, recortada e montada em camadas, com base dupla para dar volume e firmeza. Vai com palito, pronto para colocar no bolo.</p>
+    <div class="feats">
+      <div class="feat"><b>Papel fotográfico 180 g</b><small>Matte ou glossy, com cores vivas</small></div>
+      <div class="feat"><b>Color Plus 180 g</b><small>Papel colorido firme nas camadas</small></div>
+      <div class="feat"><b>Dupla camada</b><small>Relevo de verdade, não enverga</small></div>
+      <div class="feat"><b>Pronto para usar</b><small>Palito incluso, é só espetar</small></div>
+    </div>
+    <div class="plist">
+      <div class="pi"><div><b>Topo simples</b><small>Impresso e recortado</small></div><span class="v">Consulte</span></div>
+      <div class="pi"><div><b>Topo em camadas 3D</b><small>Bolo de 15 a 18 cm</small></div><span class="v">R$ 24,90</span></div>
+      <div class="pi"><div><b>Topo em camadas 3D</b><small>Bolo de 25 cm</small></div><span class="v">R$ 34,90</span></div>
+    </div>
+    <div class="note">Para orçar, informe o tema, o nome, a idade, as cores e o tamanho do bolo.</div>
+    <a class="btn wa want" style="margin-top:14px" data-want="Topo de bolo (gostaria de um orçamento). Tema: , nome: , idade: , tamanho do bolo: ">Quero esse topo</a>
+  </div>
+</div></section>
+
+<section class="band" id="caixinhas"><div class="in">
+  <div class="kick">Caixinhas de festa</div>
+  <h2>Lembrancinhas que completam a mesa.</h2>
+  <p class="lead">Milk, pirâmide, pipoca, cone, cubo, bala e maleta no tema da festa. Vão montadas ou no formato pegue e monte, você escolhe.</p>
+  <div class="grid" id="boxCards"></div>
+  <div class="split" style="margin-top:28px">
+    <figure class="slider boxslider" aria-roledescription="carrossel" aria-label="Modelos de caixinhas">
+      <div class="track" id="track2"></div>
+      <button type="button" class="arr prev" aria-label="Caixinha anterior">‹</button>
+      <button type="button" class="arr next" aria-label="Próxima caixinha">›</button>
+      <div class="dots" id="dots2"></div>
+    </figure>
+    <div class="box">
+      <h3>Tabela de caixinhas avulsas</h3>
+      <p class="save">Para montar o kit do seu jeito. Preço por unidade.</p>
+      <table><tbody id="avulsos"></tbody></table>
+    </div>
+  </div>
+</div></section>
+
+<section class="band alt" id="imas"><div class="in">
+  <div class="center">
+    <div class="kick">Ímãs de geladeira com foto</div>
+    <h2>Sua foto favorita, todo dia na geladeira.</h2>
+    <p class="lead">Cores vivas e cantos arredondados. Perfeitos para presentear e para lembrancinha.</p>
+  </div>
+  <div class="imgrid">
+    <article class="card">
+      <div class="ph"><img loading="lazy" src="img/ima_quadrados.jpg" alt="Seis ímãs quadrados com fotos"></div>
+      <div class="bd">
+        <div class="phd"><h3>Ímã com foto</h3><span class="sz">5 x 5 ou 7 x 10 cm</span></div>
+        <table><tbody>
+          <tr><td>10 unidades <small>5x5 · 7x10</small></td><td>R$ 20,90 · R$ 26,90</td></tr>
+          <tr><td>20 unidades</td><td>R$ 26,90 · R$ 41,90</td></tr>
+          <tr><td>30 unidades</td><td>R$ 33,90 · R$ 56,90</td></tr>
+          <tr><td>50 unidades</td><td>R$ 48,90 · R$ 79,90</td></tr>
+        </tbody></table>
+        <a class="btn wa want" data-want="Ímã com foto. Tamanho (5x5 ou 7x10): , quantidade: ">Quero esse</a>
+      </div>
+    </article>
+    <article class="card">
+      <div class="ph"><img loading="lazy" src="img/polaroide.jpg" alt="Modelo de ímã polaroide 6 x 8 cm com espaço para foto e frase"></div>
+      <div class="bd">
+        <div class="phd"><h3>Ímã polaroide</h3><span class="sz">mini 5,4 x 8,6 ou 7 x 9 cm</span><span class="new">novidade</span></div>
+        <p class="save">Foto com borda branca e uma legenda em cada uma: nome, data ou frase.</p>
+        <table><tbody>
+          <tr><td>10 unidades <small>mini · 7x9</small></td><td>R$ 24,90 · R$ 25,90</td></tr>
+          <tr><td>20 unidades</td><td>R$ 36,90 · R$ 38,90</td></tr>
+          <tr><td>30 unidades</td><td>R$ 48,90 · R$ 51,90</td></tr>
+          <tr><td>50 unidades</td><td>R$ 73,90 · R$ 78,90</td></tr>
+        </tbody></table>
+        <a class="btn wa want" data-want="Ímã polaroide. Tamanho (mini ou 7x9): , quantidade: , legenda: ">Quero esse</a>
+      </div>
+    </article>
+    <article class="card">
+      <div class="ph"><img loading="lazy" src="img/ima_recortado.jpg" alt="Ímã recortado no formato da foto de uma bebê"></div>
+      <div class="bd">
+        <div class="phd"><h3>Ímã recortado</h3><span class="sz">no formato da foto</span></div>
+        <p class="save">O recorte acompanha o contorno da foto, como o rostinho da criança.</p>
+        <table><tbody><tr><td>Valor</td><td>Consulte</td></tr></tbody></table>
+        <a class="btn wa want" data-want="Ímã recortado no formato da foto (gostaria de um orçamento). Quantidade: ">Quero esse</a>
+      </div>
+    </article>
+  </div>
+</div></section>
+
+<section class="band" id="empresas"><div class="in split">
+  <div class="pair">
+    <figure><img loading="lazy" src="img/calendario.jpg" alt="Calendário 2027 com ímã e logo de uma confeitaria"></figure>
+    <figure><img loading="lazy" src="img/calendario_mes.jpg" alt="Folha de abril sendo destacada do calendário"></figure>
+  </div>
+  <div>
+    <div class="kick">Para empresas • calendário 2027 com ímã</div>
+    <h2>Sua marca na geladeira do cliente o ano inteiro.</h2>
+    <p class="lead">Calendário com a logo da sua empresa em cima e os 12 meses destacáveis embaixo, com feriados marcados e ímã no verso.</p>
+    <div class="ptab">
+      <div class="phd"><b style="font-size:17px">Calendário 2027 com ímã</b><span class="sz">com a sua logo</span></div>
+      <table><tbody>
+        <tr><td>Pacote 30 unidades <small>sai R$ 2,50 cada</small></td><td>R$ 75,00</td></tr>
+        <tr><td>Pacote 50 unidades <small>sai R$ 2,20 cada</small></td><td>R$ 110,00</td></tr>
+        <tr><td>A partir de 100 unidades</td><td>R$ 1,80 cada</td></tr>
+      </tbody></table>
+      <a class="btn wa want" data-want="Calendário 2027 com ímã com a logo da minha empresa. Quantidade: ">Quero esse</a>
+    </div>
+  </div>
+</div></section>
+
+<section class="band" id="quadros"><div class="in">
+  <div class="center">
+    <div class="kick">Quadros em camadas</div>
+    <h2>Histórias que viram arte na parede.</h2>
+    <p class="lead">Várias camadas de papel em corte negativo, montadas como um shadow box e prontas para pendurar.</p>
+  </div>
+  <div class="pi" style="max-width:520px;margin:24px auto 0"><div><b>Quadro em camadas 15 x 20 cm</b><small>Tema à sua escolha</small></div><span class="v">R$ 69,90</span></div>
+  <div style="text-align:center;margin-top:14px"><a class="btn wa want" data-want="Quadro em camadas 15 x 20 cm - R$ 69,90. Tema: ">Quero esse quadro</a></div>
+  <figure class="slider qslider" aria-roledescription="carrossel" aria-label="Quadros em camadas">
+    <div class="track" id="track3"></div>
+    <button type="button" class="arr prev" aria-label="Imagem anterior">‹</button>
+    <button type="button" class="arr next" aria-label="Próxima imagem">›</button>
+    <div class="dots" id="dots3"></div>
+  </figure>
+</div></section>
+
+<footer class="band"><div class="in">
+  <div>
+    <h2>Vamos criar juntos?</h2>
+    <p>Conte o tema da sua festa e receba atendimento personalizado, do primeiro contato até a entrega.</p>
+    <p>Instagram: <b>@amoremtopo</b></p>
+  </div>
+  <div class="row"><a class="btn wa" href="https://w.app/gcesfn">Falar no WhatsApp</a><a class="btn ghost" style="color:#fff;border-color:#fff" href="https://instagram.com/amoremtopo">Instagram @amoremtopo</a></div>
+</div></footer>
+<div class="fine">Catálogo Amor em Topo • preços válidos para este catálogo e sujeitos a alteração</div>
+
+<div id="toast" role="status" aria-live="polite" style="position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:var(--plum);color:#fff;padding:10px 18px;border-radius:20px;font-size:14px;opacity:0;transition:opacity .3s;pointer-events:none"></div>
+
+<script>
+const WA="https://wa.me/5573991378081?text=";
+{
+const slides=[["hero.jpg","Bailarina 3D em camadas","Topo de bailarina montado com arco de flores, idade e nome"],
+ ["s_bailarina_pecas.jpg","Bailarina: peça por peça","Peças da bailarina recortadas antes da montagem"],
+ ["topo_pix.jpg","Não quero presente, quero Pix","Topo com letreiro dourado e QR Code do Pix"],
+ ["s_pix.jpg","Topo Pix com dourado metalizado","Topo Pix visto de frente"],
+ ["s_pix_embalado.jpg","Chega embaladinho","Topo Pix dentro do saquinho de entrega"],
+ ["s_fundo_mar.jpg","Tema havaiano com apliques","Bolo com topo de nome e idade e apliques de onda, flores e concha"],
+ ["s_fundo_mar_pecas.jpg","Topo + apliques de lateral","Peças do topo havaiano antes de irem para o bolo"],
+ ["s_heroi_pecas.jpg","Tema herói, camada por camada","Peças do topo de herói com prédios vazados e teias"],
+ ["s_heroi_embalado.jpg","Do projeto ao pacote","Topo de herói montado dentro da embalagem"]];
+function slider(root,tr,dots,slides,cap){
+tr.innerHTML=slides.map(([f,c,a])=>`<figure class="slide"><img loading="lazy" src="img/${f}" alt="${a}">${cap?`<figcaption>${c}</figcaption>`:""}</figure>`).join("");
+dots.innerHTML=slides.map((x,i)=>`<button type="button" aria-label="Ver ${i+1}"></button>`).join("");
+const go=i=>{const n=slides.length;i=(i+n)%n;tr.scrollTo({left:i*tr.clientWidth,behavior:matchMedia("(prefers-reduced-motion:reduce)").matches?"auto":"smooth"})};
+const cur=()=>Math.round(tr.scrollLeft/tr.clientWidth);
+const mark=()=>[...dots.children].forEach((d,i)=>d.setAttribute("aria-current",i===cur()));
+tr.addEventListener("scroll",()=>requestAnimationFrame(mark));mark();
+root.querySelector(".arr.prev").addEventListener("click",()=>go(cur()-1));
+root.querySelector(".arr.next").addEventListener("click",()=>go(cur()+1));
+[...dots.children].forEach((d,i)=>d.addEventListener("click",()=>go(i)));}
+slider(document.querySelector(".hero .slider"),document.getElementById("track"),document.getElementById("dots"),slides,true);
+const boxes=[["c0_todas.jpg","Todas","Sete modelos de caixinhas lado a lado"],["c1_milk.jpg","Milk","Caixa milk, 4,8 x 4,8 x 8 cm"],["c2_piramide.jpg","Pirâmide","Caixa pirâmide, base 5 x 5 cm"],["c3_pipoca.jpg","Pipoca","Caixa pipoca, 5,5 x 5,5 x 8 cm"],["c4_cone.jpg","Cone","Caixa cone, 5 cm de boca e 10 cm de altura"],["c5_cubo.jpg","Cubo","Caixa cubo, 5,5 cm"],["c6_bala.jpg","Bala","Caixa bala, 13 x 4 cm"],["c7_maleta.jpg","Maleta","Caixa maleta, 8 x 3,2 x 5,8 cm"]];
+const quads=[["q_collie_estante_v2.jpg","Cão colorido • 12 camadas","Quadro de cachorro colorido numa estante"],["q_collie_camadas.jpg","As 12 camadas desse quadro","Camadas de papel do quadro de cachorro colorido"],["q_bordercollie_estante_v2.jpg","Border collie • 9 camadas","Quadro de border collie numa estante"],["q_bordercollie_camadas.jpg","As 9 camadas desse quadro","Camadas de papel do quadro de border collie"],["q_tigre_estante_v2.jpg","Tigre • 9 camadas","Quadro de tigre numa estante"],["q_tigre_camadas_v2.jpg","As 9 camadas desse quadro","Camadas de papel do quadro de tigre"]];
+slider(document.querySelector(".qslider"),document.getElementById("track3"),document.getElementById("dots3"),quads,true);
+document.querySelectorAll("a.want").forEach(a=>{a.href=WA+encodeURIComponent("Olá! Quero esse: "+a.dataset.want)});
+slider(document.querySelector(".boxslider"),document.getElementById("track2"),document.getElementById("dots2"),boxes,false);
+}
+{
+const kits=[
+ {tag:"Novidade",nome:"Kit Festa",preco:"R$ 45,00",
+  itens:["1 topo simples, impresso","8 bandeirolas de 13 a 15 cm","2 displays de mesa de 15 cm","1 pôster A4"],pers:"Tema, nome e idade"}
+];
+const caixas=[
+ {tag:"20 unidades",nome:"Kit Caixinhas 20",preco:"R$ 49,90",avulso:"Separado sai R$ 54,50",itens:["5 milk","5 pirâmide","5 cone","5 bala"],pers:"Tema, nome e idade"},
+ {tag:"30 unidades",nome:"Kit Caixinhas 30",preco:"R$ 79,90",avulso:"Só as caixinhas separadas saem R$ 82,20, e os toppers vão de brinde",itens:["10 milk","8 pirâmide","6 cone","6 bala","Toppers de docinho"],pers:"Tema, nome, idade e cores"},
+ {tag:"30 unidades + topo",nome:"Kit Festa Completa",preco:"R$ 119,90",best:true,itens:["30 caixinhas variadas","Topo de bolo em camadas","10 toppers de docinho","Bandeirolas"],pers:"Tema, nome, idade e foto"}
+];
+const avulsos=[["Caixinha milk","R$ 2,90"],["Pipoca","R$ 2,90"],["Pirâmide","R$ 2,60"],["Cone","R$ 2,50"],["Cubo","R$ 2,60"],["Bala","R$ 2,90"],["Maleta","R$ 3,40"]];
+const card=k=>`<article class="card${k.best?" best":""}"><div class="bd">
+  <div class="top"><div><div class="tag">${k.tag}</div><h3>${k.nome}</h3></div><div class="price"><small>preço</small>${k.preco}</div></div>
+  ${k.avulso?`<div class="save">${k.avulso}</div>`:""}
+  <div class="lbl">O que vem</div><ul>${k.itens.map(i=>`<li>${i}</li>`).join("")}</ul>
+  <div class="lbl">Personalização</div><p>${k.pers}</p>
+  <div class="acts"><a class="btn wa" href="${WA}${encodeURIComponent(`Olá! Quero esse: ${k.nome} - ${k.preco}\n${k.itens.map(i=>"• "+i).join("\n")}\nPersonalização: ${k.pers}`)}">Quero esse</a>
+  <button type="button" data-copy="${encodeURIComponent(`${k.nome} - ${k.preco}\n${k.itens.map(i=>"• "+i).join("\n")}\nPersonalização: ${k.pers}\nPedidos: https://w.app/gcesfn`)}">Copiar descrição</button></div>
+</div></article>`;
+document.getElementById("kitCards").innerHTML=kits.map(card).join("");
+document.getElementById("boxCards").innerHTML=caixas.map(card).join("");
+document.getElementById("avulsos").innerHTML=avulsos.map(([n,v])=>`<tr><td>${n}</td><td>${v}</td></tr>`).join("");
+const toast=document.getElementById("toast");
+const show=t=>{toast.textContent=t;toast.style.opacity=1;setTimeout(()=>toast.style.opacity=0,1800)};
+document.addEventListener("click",async e=>{
+  const b=e.target.closest("button[data-copy]");if(!b)return;
+  try{await navigator.clipboard.writeText(decodeURIComponent(b.dataset.copy));show("Descrição copiada")}
+  catch(err){show("Não deu para copiar aqui")}
+});
+}
+</script>
+</body>
+</html>
