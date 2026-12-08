@@ -170,24 +170,97 @@ footer .row .btn{flex:1;justify-content:center}.hero .in,.split,footer .in{grid-
 .natbox{background:light-dark(#fff,#2f2128);border:2px dashed var(--xred);border-radius:18px;padding:14px 18px;margin-top:18px;font-size:15px}
 .natbox b{color:var(--xred)}
 :root[data-theme=dark] .natbox b{color:#ff8fa0}
+
+/* ===== NATAL 2.0 (body.natal) — remover em 01/01: tirar a classe natal, este bloco, #presentes e os img/natal_* ===== */
+body.natal{--cream:light-dark(#fffaf2,#1f1517);--goldline:light-dark(#e3c27a,#6b5424);--goldink:light-dark(#9a6b12,#f2c76e);
+background:var(--cream) radial-gradient(circle at 12% 8%,light-dark(#f7e3b5,#3a2a14) 0,transparent 26%) fixed}
+body.natal .alt{background:light-dark(#fbeee9,#271b1f) radial-gradient(1.6px 1.6px at 30px 40px,light-dark(#e0b65a88,#f2c76e44),transparent) 0 0/120px 110px}
+body.natal .garland{height:30px;margin-bottom:-14px;position:relative;z-index:1;background:url(img/natal_guirlanda.svg) 0 0/auto 30px repeat-x;pointer-events:none}
+body.natal header{border-bottom:0}
+body.natal .logo b{background:var(--xred);box-shadow:0 0 0 2px var(--cream),0 0 0 3.5px var(--gold)}
+body.natal .xmas{background:linear-gradient(180deg,#c8183a,#9d0f26);border-bottom:2px solid var(--gold)}
+/* títulos com divisor dourado */
+body.natal h2::after{content:"";display:block;width:200px;max-width:70%;height:20px;margin:12px 0 0;background:url(img/natal_divisor.svg) center/contain no-repeat}
+body.natal .center h2::after,body.natal #quadros h2::after{margin-inline:auto}
+body.natal footer h2::after{filter:brightness(1.4)}
+body.natal .kick{color:var(--goldink);letter-spacing:.04em;text-transform:uppercase;font-size:12.5px}
+body.natal h1 em{color:var(--xred)}
+:root[data-theme=dark] body.natal h1 em{color:#ff7d92}
+/* hero como convite: moldura dourada dupla e laço */
+body.natal .convite{position:relative;background:light-dark(#fff,#2a1d21);border:1.5px solid var(--goldline);outline:1px solid var(--goldline);outline-offset:-9px;border-radius:26px;padding:46px clamp(20px,3.5vw,40px) 30px;box-shadow:0 24px 50px -28px #8a2d4b55}
+body.natal .convite::before{content:"";position:absolute;top:-30px;left:50%;translate:-50% 0;width:104px;height:70px;background:url(img/natal_laco.svg) center/contain no-repeat}
+body.natal .natbox{border:0;background:linear-gradient(135deg,light-dark(#fff3dc,#3a2c17),light-dark(#fde6ea,#3b2128));border-left:5px solid var(--xred);border-radius:14px}
+body.natal .natbox .cd{display:inline-block;margin-top:6px;background:var(--xred);color:#fff;border-radius:20px;padding:3px 12px;font-weight:600;font-size:13.5px}
+body.natal .chip{border-color:var(--goldline)}
+body.natal .btn:not(.wa):not(.ghost){background:var(--xred)}
+body.natal .btn.want{background:var(--xred);box-shadow:inset 0 0 0 2px #f2b94a99}
+body.natal .btn.want:hover{background:#8f0c22}
+/* carrossel do topo como foto polaroide com laço */
+body.natal .hero figure.slider{overflow:visible;background:#fff;padding:12px 12px 52px;border-radius:6px;rotate:1.5deg;box-shadow:0 22px 44px -18px #5a1a2a66}
+body.natal .hero figure.slider .track{border-radius:2px;overflow-x:auto}
+body.natal .hero figure.slider::before{content:"";position:absolute;z-index:2;top:-34px;right:18px;width:92px;height:62px;background:url(img/natal_laco.svg) center/contain no-repeat;rotate:12deg}
+body.natal .hero figure.slider .dots{bottom:18px}
+body.natal .hero figure.slider .dots button{background:#d9446f44}body.natal .hero figure.slider .dots button[aria-current=true]{background:var(--xred)}
+body.natal .hero .slide figcaption{bottom:12px}
+@media(prefers-reduced-motion:reduce){body.natal .hero figure.slider{rotate:0deg}}
+/* cards com filete dourado */
+body.natal .card,body.natal .box,body.natal .ptab,body.natal .pi,body.natal .step{border-color:var(--goldline)}
+body.natal .card{box-shadow:0 14px 30px -22px #8a2d4b55}
+body.natal .pnat{background:var(--xgreen)}
+body.natal .sz{background:light-dark(#f6e2b0,#5a4620);color:light-dark(#5a3d06,#ffe7b0)}
+body.natal .imgrid td:last-child,body.natal .ptab td:last-child,body.natal .pi .v{color:var(--xred)}
+:root[data-theme=dark] body.natal .imgrid td:last-child,:root[data-theme=dark] body.natal .ptab td:last-child,:root[data-theme=dark] body.natal .pi .v{color:#ff8fa0}
+/* preço dos kits como bola de Natal */
+body.natal .card .price{position:relative;background:radial-gradient(circle at 35% 30%,#e8485f,#a50f27 70%);color:#fff;border-radius:50%;width:104px;height:104px;display:grid;place-content:center;text-align:center;font-size:19px;line-height:1.1;padding:0;margin-top:14px;box-shadow:0 10px 20px -10px #7d0a1d}
+body.natal .card .price::before{content:"";position:absolute;top:-12px;left:50%;translate:-50% 0;width:26px;height:14px;border-radius:4px 4px 2px 2px;background:linear-gradient(90deg,#b9822a,#f2c76e,#b9822a)}
+body.natal .card .price small{color:#ffe3a6;font-size:10px;margin-bottom:2px}
+/* presentes de Natal */
+#presentes{display:none}
+body.natal #presentes{display:block;background:linear-gradient(180deg,#a50f27,#7d0a1d);color:#fff;position:relative}
+body.natal #presentes::before{content:"";position:absolute;inset:0;pointer-events:none;background-image:radial-gradient(2px 2px at 20px 30px,#ffffff55,transparent),radial-gradient(2.5px 2.5px at 110px 70px,#f2c76e88,transparent),radial-gradient(1.5px 1.5px at 170px 20px,#ffffff66,transparent);background-size:200px 120px}
+#presentes .in{position:relative}
+#presentes h2{color:#fff}#presentes .kick{color:#f2c76e}#presentes .lead{color:#f6d9de}
+.gifts{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:18px;margin-top:28px}
+.gift{background:#fffaf2;color:#3a2632;border-radius:18px;overflow:hidden;display:flex;flex-direction:column;box-shadow:0 0 0 1.5px #f2c76e,0 18px 30px -18px #000a;text-decoration:none;position:relative;transition:translate .2s}
+.gift:hover,.gift:focus-visible{translate:0 -4px}
+@media(prefers-reduced-motion:reduce){.gift{transition:none}}
+.gift .ph{display:block;aspect-ratio:1;overflow:hidden;background:#f9e3e8}
+.gift .ph img{height:100%}
+body.natal .step span{color:var(--xred)}
+body.natal .feat{border-left-color:var(--xred);border-color:var(--goldline)}
+@media(max-width:600px){body.natal .convite{padding:40px 16px 22px}body.natal .hero .row .btn{flex:1 1 140px;padding:10px 12px}}
+.gift .bd{padding:14px 16px 16px;display:flex;flex-direction:column;gap:4px;flex:1}
+.gift h3{font-size:19px}.gift p{font-size:13.5px;color:#6e5862;margin:0}
+.gift .de{margin-top:auto;padding-top:8px;display:flex;align-items:baseline;gap:6px;flex-wrap:wrap}
+.gift .de small{font-size:12px;color:#6e5862}
+.gift .de b{font:600 22px "Playfair Display",serif;color:#b3122e}
+.gift .rib{position:absolute;top:12px;left:-4px;background:#1f6b45;color:#fff;font-size:12px;font-weight:600;padding:3px 12px 3px 10px;border-radius:0 12px 12px 0}
+.gift .go{font-size:13px;font-weight:600;color:#b3122e}
+.gnote{text-align:center;margin-top:22px;font-size:14px;color:#f6d9de}
+@media(max-width:900px){.gifts{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:420px){.gifts{gap:12px}.gift h3{font-size:17px}.gift .de b{font-size:19px}.gift .bd{padding:12px}}
+/* fecho natalino */
+body.natal footer{background:linear-gradient(180deg,#2a1a20,#3a1420)}
+body.natal footer h2{color:#f2c76e}
+body.natal .fine{background:#7d0a1d;color:#ffe3a6}
 </style>
 </head>
-<body>
+<body class="natal">
 <div class="xmas" role="note">🎄 <b>Preços promocionais de Natal</b> em todo o catálogo <span>válidos até 31/12</span></div>
 <header><div class="bar">
   <a class="logo" href="#inicio"><b>A</b>Amor em Topo</a>
   <nav aria-label="Seções">
-    <a href="#novidades">Novidades</a><a href="#kits">Kit Festa</a><a href="#topos">Topos</a><a href="#caixinhas">Caixinhas</a><a href="#imas">Ímãs</a><a href="#empresas">Empresas</a><a href="#quadros">Quadros</a>
+    <a href="#presentes">🎁 Presentes</a><a href="#novidades">Novidades</a><a href="#kits">Kit Festa</a><a href="#topos">Topos</a><a href="#caixinhas">Caixinhas</a><a href="#imas">Ímãs</a><a href="#empresas">Empresas</a><a href="#quadros">Quadros</a>
   </nav>
   <a class="btn wa" href="https://wa.me/5573991378081?text=Ol%C3%A1!%20Vim%20pelo%20cat%C3%A1logo%20da%20Amor%20em%20Topo%20%F0%9F%92%95"><span class="hsm">Falar no</span>WhatsApp</a>
 </div><div class="garland" aria-hidden="true"></div></header>
 
 <section class="band hero" id="inicio"><div class="in">
-  <div>
+  <div class="convite">
     <div class="kick nat">🎄 Especial de Natal • preços promocionais até 31/12</div>
     <h1>Topos, kits e <em>lembranças</em> do jeitinho da sua festa.</h1>
     <p class="lead">Cada peça é cortada e montada à mão, com o tema, o nome e a história de quem vai comemorar. Escolha o produto, conte a sua ideia e aprove a arte antes da produção.</p>
-    <div class="natbox"><b>Preços de Natal!</b> Todos os valores deste catálogo são promocionais e valem para pedidos feitos até 31/12. Em janeiro a tabela será atualizada. Aproveite para garantir as lembrancinhas e os presentes com carinho. 💛</div>
+    <div class="natbox"><b>Preços de Natal!</b> Todos os valores deste catálogo são promocionais e valem para pedidos feitos até 31/12. Em janeiro a tabela será atualizada. Aproveite para garantir as lembrancinhas e os presentes com carinho. 💛<br><span class="cd" id="cd">Os preços de Natal valem até 31/12</span></div>
     <div class="chips"><span class="chip">100% personalizado</span><span class="chip">Feito à mão, camada por camada</span><span class="chip">Arte aprovada antes de produzir</span></div>
     <div class="row"><a class="btn wa" href="https://wa.me/5573991378081?text=Ol%C3%A1!%20Vim%20pelo%20cat%C3%A1logo%20da%20Amor%20em%20Topo%20%F0%9F%92%95">Falar no WhatsApp</a><a class="btn" href="#kits">Ver os kits</a></div>
   </div>
@@ -197,6 +270,21 @@ footer .row .btn{flex:1;justify-content:center}.hero .in,.split,footer .in{grid-
     <button type="button" class="arr next" aria-label="Próximo topo">›</button>
     <div class="dots" id="dots"></div>
   </figure>
+</div></section>
+
+<section class="band" id="presentes"><div class="in">
+  <div class="center">
+    <div class="kick">🎁 Presentes de Natal</div>
+    <h2>Presentes com foto e carinho, com preço de Natal.</h2>
+    <p class="lead">Ideias para presentear quem você ama. Feitos à mão e prontos em até 3 dias úteis depois da aprovação da arte.</p>
+  </div>
+  <div class="gifts">
+    <a class="gift" href="#imas"><div class="ph"><img loading="lazy" src="img/ima_quadrados.jpg" alt="Ímã com foto"></div><span class="rib">Mais pedido</span><div class="bd"><h3>Ímã com foto</h3><p>Foto da família na geladeira dos avós, dos padrinhos, da professora.</p><div class="de"><small>10 un. 5x5</small><b>R$ 20,90</b></div><span class="go">Ver opções ›</span></div></a>
+    <a class="gift" href="#novidades"><div class="ph"><img loading="lazy" src="img/n_calfoto.jpg" alt="Calendário 2027 com foto"></div><div class="bd"><h3>Calendário 2027 com foto</h3><p>A foto preferida com os 12 meses de 2027. Presente que dura o ano todo.</p><div class="de"><small>1 unidade</small><b>R$ 16,90</b></div><span class="go">Ver opções ›</span></div></a>
+    <a class="gift" href="#imas"><div class="ph"><img loading="lazy" src="img/polaroide.jpg" alt="Ímã polaroide"></div><div class="bd"><h3>Ímã polaroide</h3><p>Fotos com bordinha branca e uma legenda: nome, data ou frase.</p><div class="de"><small>10 un. mini</small><b>R$ 24,90</b></div><span class="go">Ver opções ›</span></div></a>
+    <a class="gift" href="#quadros"><div class="ph"><img loading="lazy" src="img/q_tigre_estante_v2.jpg" alt="Quadro em camadas"></div><span class="rib">Presente especial</span><div class="bd"><h3>Quadro em camadas</h3><p>Arte feita à mão, camada por camada, pronta para pendurar.</p><div class="de"><small>15 x 20 cm</small><b>R$ 69,90</b></div><span class="go">Ver opções ›</span></div></a>
+  </div>
+  <p class="gnote">Pedidos de Natal: quanto antes você mandar as fotos, mais tranquilo fica para entregar a tempo. 🎄</p>
 </div></section>
 
 <section class="band alt" id="como"><div class="in">
@@ -475,6 +563,8 @@ const card=k=>`<article class="card${k.best?" best":""}"><div class="bd">
   <div class="acts"><a class="btn wa" href="${WA}${encodeURIComponent(`Olá! Quero esse: ${k.nome} - ${k.preco}\n${k.itens.map(i=>"• "+i).join("\n")}\nPersonalização: ${k.pers}`)}">Quero esse</a>
   <button type="button" data-copy="${encodeURIComponent(`${k.nome} - ${k.preco}\n${k.itens.map(i=>"• "+i).join("\n")}\nPersonalização: ${k.pers}\nPedidos: https://wa.me/5573991378081`)}">Copiar descrição</button></div>
 </div></article>`;
+{const el=document.getElementById("cd");if(el){const fim=new Date("2026-12-31T23:59:59-03:00"),d=Math.ceil((fim-Date.now())/864e5);
+el.textContent=d>1?`Faltam ${d} dias para acabar os preços de Natal`:d===1?"Último dia dos preços de Natal!":"Preços de Natal encerrados"}}
 document.querySelectorAll(".phd").forEach(h=>{const t=document.createElement("span");t.className="pnat";t.textContent="preço de Natal";h.append(t)});
 document.getElementById("kitCards").innerHTML=kits.map(card).join("");
 document.getElementById("boxCards").innerHTML=caixas.map(card).join("");
