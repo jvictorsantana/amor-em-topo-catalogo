@@ -243,6 +243,22 @@ body.natal .feat{border-left-color:var(--xred);border-color:var(--goldline)}
 body.natal footer{background:linear-gradient(180deg,#2a1a20,#3a1420)}
 body.natal footer h2{color:#f2c76e}
 body.natal .fine{background:#7d0a1d;color:#ffe3a6}
+
+/* cards padronizados: foto do mesmo tamanho, preços na mesma linha, botão no rodapé */
+.imgrid .card .ph{display:block;aspect-ratio:4/3;overflow:hidden;background:var(--bg2)}
+.imgrid .card .ph img{height:100%;object-fit:cover}
+#novidades .imgrid .card .ph{aspect-ratio:1}
+@supports (grid-template-rows:subgrid){
+.imgrid .card{display:grid;grid-row:span 5;grid-template-rows:subgrid;row-gap:0}
+.imgrid .card .bd{display:contents}
+.imgrid .card .bd>*{margin-inline:20px}
+.imgrid .card .ph{grid-row:1}
+.imgrid .card .phd{grid-row:2;align-self:start;margin-top:18px}
+.imgrid .card .save{grid-row:3;align-self:start;margin-top:8px;margin-bottom:0}
+.imgrid .card table{grid-row:4;align-self:start;width:auto}
+.imgrid .card a.want{grid-row:5;align-self:end;justify-self:start;margin:14px 20px 20px}
+@media(max-width:600px){.imgrid .card .bd>*{margin-inline:16px}.imgrid .card a.want{margin-inline:16px}}
+}
 </style>
 </head>
 <body class="natal">
