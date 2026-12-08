@@ -152,22 +152,42 @@ footer .row .btn{flex:1;justify-content:center}.hero .in,.split,footer .in{grid-
 .arr{width:40px;height:40px;font-size:24px}}
 @media(max-width:420px){.feats{grid-template-columns:1fr}.kitpics{grid-template-columns:1fr}}
 @media(max-width:480px){.hsm{display:none}.bar{padding-top:8px;padding-bottom:6px}}
+/* natal: faixa de aviso, guirlanda, neve leve no topo e selos "preço de Natal" (até 31/12/2026) */
+:root{--xred:#b3122e;--xgreen:#1f6b45}
+.xmas{background:linear-gradient(90deg,var(--xred),#d23a4f 50%,var(--xred));color:#fff;text-align:center;font-size:14px;font-weight:500;padding:8px 14px;line-height:1.35}
+.xmas b{font-weight:600}.xmas span{display:inline-block;background:var(--gold);color:#3a2632;border-radius:10px;padding:1px 8px;margin-left:6px;font-weight:600;font-size:12.5px;white-space:nowrap}
+.garland{height:16px;background:radial-gradient(circle at 8px 4px,var(--xred) 3.5px,transparent 4px) 0 0/48px 16px,radial-gradient(circle at 32px 4px,var(--gold) 3.5px,transparent 4px) 0 0/48px 16px,radial-gradient(ellipse at 24px -8px,transparent 15px,var(--xgreen) 16px,var(--xgreen) 18px,transparent 19px) 0 0/48px 16px}
+.hero{position:relative;overflow:hidden}
+.hero::before{content:"";position:absolute;inset:0;pointer-events:none;opacity:.55;background-image:radial-gradient(2px 2px at 20px 30px,#fff,transparent),radial-gradient(2.5px 2.5px at 90px 80px,#fff,transparent),radial-gradient(1.8px 1.8px at 150px 20px,#fff,transparent),radial-gradient(2.2px 2.2px at 60px 140px,#fff,transparent),radial-gradient(1.6px 1.6px at 180px 120px,#fff,transparent);background-size:200px 160px;animation:neve 18s linear infinite}
+:root[data-theme=dark] .hero::before{opacity:.25}
+@keyframes neve{to{background-position:0 160px}}
+@media(prefers-reduced-motion:reduce){.hero::before{animation:none}}
+.hero .in{position:relative}
+.kick.nat{color:var(--xgreen);font-weight:600}
+:root[data-theme=dark] .kick.nat{color:#7fd3a3}
+@media(prefers-color-scheme:dark){:root:not([data-theme=light]) .kick.nat{color:#7fd3a3}}
+.pnat{display:inline-block;background:var(--xred);color:#fff;font-weight:600;font-size:12px;border-radius:12px;padding:2px 10px}
+.natbox{background:light-dark(#fff,#2f2128);border:2px dashed var(--xred);border-radius:18px;padding:14px 18px;margin-top:18px;font-size:15px}
+.natbox b{color:var(--xred)}
+:root[data-theme=dark] .natbox b{color:#ff8fa0}
 </style>
 </head>
 <body>
+<div class="xmas" role="note">🎄 <b>Preços promocionais de Natal</b> em todo o catálogo <span>válidos até 31/12</span></div>
 <header><div class="bar">
   <a class="logo" href="#inicio"><b>A</b>Amor em Topo</a>
   <nav aria-label="Seções">
     <a href="#novidades">Novidades</a><a href="#kits">Kit Festa</a><a href="#topos">Topos</a><a href="#caixinhas">Caixinhas</a><a href="#imas">Ímãs</a><a href="#empresas">Empresas</a><a href="#quadros">Quadros</a>
   </nav>
   <a class="btn wa" href="https://wa.me/5573991378081?text=Ol%C3%A1!%20Vim%20pelo%20cat%C3%A1logo%20da%20Amor%20em%20Topo%20%F0%9F%92%95"><span class="hsm">Falar no</span>WhatsApp</a>
-</div></header>
+</div><div class="garland" aria-hidden="true"></div></header>
 
 <section class="band hero" id="inicio"><div class="in">
   <div>
-    <div class="kick">Ateliê de papelaria criativa • feito à mão</div>
+    <div class="kick nat">🎄 Especial de Natal • preços promocionais até 31/12</div>
     <h1>Topos, kits e <em>lembranças</em> do jeitinho da sua festa.</h1>
     <p class="lead">Cada peça é cortada e montada à mão, com o tema, o nome e a história de quem vai comemorar. Escolha o produto, conte a sua ideia e aprove a arte antes da produção.</p>
+    <div class="natbox"><b>Preços de Natal!</b> Todos os valores deste catálogo são promocionais e valem para pedidos feitos até 31/12. Em janeiro a tabela será atualizada. Aproveite para garantir as lembrancinhas e os presentes com carinho. 💛</div>
     <div class="chips"><span class="chip">100% personalizado</span><span class="chip">Feito à mão, camada por camada</span><span class="chip">Arte aprovada antes de produzir</span></div>
     <div class="row"><a class="btn wa" href="https://wa.me/5573991378081?text=Ol%C3%A1!%20Vim%20pelo%20cat%C3%A1logo%20da%20Amor%20em%20Topo%20%F0%9F%92%95">Falar no WhatsApp</a><a class="btn" href="#kits">Ver os kits</a></div>
   </div>
@@ -404,7 +424,7 @@ footer .row .btn{flex:1;justify-content:center}.hero .in,.split,footer .in{grid-
   </div>
   <div class="row"><a class="btn wa" href="https://wa.me/5573991378081?text=Ol%C3%A1!%20Vim%20pelo%20cat%C3%A1logo%20da%20Amor%20em%20Topo%20%F0%9F%92%95">Falar no WhatsApp</a><a class="btn ghost" style="color:#fff;border-color:#fff" href="https://instagram.com/amoremtopo">Instagram @amoremtopo</a></div>
 </div></footer>
-<div class="fine">Catálogo Amor em Topo • preços válidos para este catálogo e sujeitos a alteração</div>
+<div class="fine">Catálogo Amor em Topo • preços promocionais de Natal válidos para pedidos feitos até 31/12/2026</div>
 
 <div id="toast" role="status" aria-live="polite" style="position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:var(--plum);color:#fff;padding:10px 18px;border-radius:20px;font-size:14px;opacity:0;transition:opacity .3s;pointer-events:none"></div>
 
@@ -449,13 +469,14 @@ const caixas=[
 ];
 const avulsos=[["Caixinha milk","R$ 2,90"],["Pipoca","R$ 2,90"],["Pirâmide","R$ 2,60"],["Cone","R$ 2,50"],["Cubo","R$ 2,60"],["Bala","R$ 2,90"],["Maleta","R$ 3,40"]];
 const card=k=>`<article class="card${k.best?" best":""}"><div class="bd">
-  <div class="top"><div><div class="tag">${k.tag}</div><h3>${k.nome}</h3></div><div class="price"><small>preço</small>${k.preco}</div></div>
+  <div class="top"><div><div class="tag">${k.tag}</div><h3>${k.nome}</h3></div><div class="price"><small>preço de Natal</small>${k.preco}</div></div>
   ${k.avulso?`<div class="save">${k.avulso}</div>`:""}
   <div class="lbl">O que vem</div><ul>${k.itens.map(i=>`<li>${i}</li>`).join("")}</ul>
   <div class="lbl">Personalização</div><p>${k.pers}</p>
   <div class="acts"><a class="btn wa" href="${WA}${encodeURIComponent(`Olá! Quero esse: ${k.nome} - ${k.preco}\n${k.itens.map(i=>"• "+i).join("\n")}\nPersonalização: ${k.pers}`)}">Quero esse</a>
   <button type="button" data-copy="${encodeURIComponent(`${k.nome} - ${k.preco}\n${k.itens.map(i=>"• "+i).join("\n")}\nPersonalização: ${k.pers}\nPedidos: https://wa.me/5573991378081`)}">Copiar descrição</button></div>
 </div></article>`;
+document.querySelectorAll(".imgrid .phd,.ptab .ph").forEach(h=>{const t=document.createElement("span");t.className="pnat";t.textContent="preço de Natal";h.append(t)});
 document.getElementById("kitCards").innerHTML=kits.map(card).join("");
 document.getElementById("boxCards").innerHTML=caixas.map(card).join("");
 document.getElementById("avulsos").innerHTML=avulsos.map(([n,v])=>`<tr><td>${n}</td><td>${v}</td></tr>`).join("");
