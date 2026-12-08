@@ -261,6 +261,53 @@ body.natal .fine{background:#7d0a1d;color:#ffe3a6}
 @media(max-width:600px){.imgrid .card .bd{gap:6px}.imgrid .card a.want{margin-top:10px}
 body.natal .hero .row .btn{font-size:14px}
 body.natal .card .price{width:86px;height:86px;font-size:16px;margin-top:10px}body.natal .card .price small{font-size:9px}}
+
+/* ===== melhorias Pinterest: atalhos, ondas, etapas em círculo, textura de papel, dúvidas ===== */
+body{background-image:url(img/papel.svg)}
+body.natal{background-image:url(img/papel.svg),radial-gradient(circle at 12% 8%,light-dark(#f7e3b5,#3a2a14) 0,transparent 26%)}
+/* atalhos por categoria */
+.cats{padding:22px max(5vw,16px) 30px}
+.cats .in{display:flex;gap:clamp(12px,2.2vw,28px);justify-content:center;overflow-x:auto;scrollbar-width:none;padding:6px 4px}
+.cats .in::-webkit-scrollbar{display:none}
+.cat{flex:none;display:flex;flex-direction:column;align-items:center;gap:8px;text-decoration:none;color:var(--ink);font-size:14px;font-weight:500;width:96px;text-align:center}
+.cat span{width:84px;height:84px;border-radius:50%;overflow:hidden;box-shadow:0 0 0 3px var(--card,#fff),0 0 0 5px var(--gold),0 10px 18px -10px #8a2d4b88;transition:transform .2s;background:var(--bg2)}
+.cat:hover span,.cat:focus-visible span{transform:translateY(-3px) scale(1.04)}
+.cat:focus-visible{outline:none}.cat:focus-visible b{text-decoration:underline}
+.cat b{font-weight:500;line-height:1.2}
+@media(prefers-reduced-motion:reduce){.cat span{transition:none}}
+@media(max-width:700px){.cats .in{flex-wrap:wrap;justify-content:center;gap:14px 8px}.cat{width:76px;font-size:13px}.cat span{width:66px;height:66px}}
+/* ondas entre as faixas */
+.band.alt,#presentes{position:relative}
+.band.alt::before,.band.alt::after,body.natal #presentes .wv{content:"";position:absolute;left:0;right:0;height:26px;pointer-events:none;-webkit-mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 1200 40' preserveAspectRatio='none'%3E%3Cpath d='M0 40 V22 C150 2 300 2 450 18 C600 34 750 34 900 16 C1000 6 1100 4 1200 14 V40Z' fill='%23000'/%3E%3C/svg%3E") 0 0/100% 100%;mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 1200 40' preserveAspectRatio='none'%3E%3Cpath d='M0 40 V22 C150 2 300 2 450 18 C600 34 750 34 900 16 C1000 6 1100 4 1200 14 V40Z' fill='%23000'/%3E%3C/svg%3E") 0 0/100% 100%}
+.band.alt::before{top:-25px;background:light-dark(#fbeee9,#271b1f)}
+.band.alt::after{bottom:-25px;background:light-dark(#fbeee9,#271b1f);transform:scaleY(-1) scaleX(-1);z-index:1}
+.band.alt{background:light-dark(#fbeee9,#271b1f) url(img/papel.svg)}
+body.natal .alt{background-image:url(img/papel.svg),radial-gradient(1.6px 1.6px at 30px 40px,light-dark(#e0b65a88,#f2c76e44),transparent);background-size:240px 240px,120px 110px}
+.band.alt + .band.alt::before,#presentes + .band.alt::before{display:none}
+.band.alt:has(+ .band.alt)::after{display:none}
+.band.alt:has(+ footer)::after{display:none}
+body.natal #presentes .wv.t{top:-25px;background:#a50f27}
+body.natal #presentes .wv.b{bottom:-25px;background:#7d0a1d;transform:scale(-1,-1);z-index:1}
+/* etapas numeradas em círculo */
+.step{position:relative;padding-top:20px}
+.step span{display:grid;place-items:center;width:56px;height:56px;border-radius:50%;background:var(--rose);color:#fff!important;font:600 22px "Playfair Display",serif;margin-bottom:10px;box-shadow:0 0 0 4px var(--card),0 0 0 6px var(--gold)}
+body.natal .step span{background:radial-gradient(circle at 35% 30%,#e8485f,#a50f27 70%)}
+/* fita adesiva (washi) nas fotos */
+.gift::before,.kitpics figure::before{content:"";position:absolute;z-index:3;top:-9px;left:50%;width:74px;height:20px;translate:-50% 0;rotate:-4deg;background:repeating-linear-gradient(45deg,#f6c9d4cc 0 6px,#fbe2e8cc 6px 12px);box-shadow:0 1px 2px #0002}
+.kitpics figure{position:relative;overflow:visible}.kitpics figure img{border-radius:18px}
+.gift{overflow:visible}.gift .ph{border-radius:18px 18px 0 0}
+body.natal .gift::before{background:repeating-linear-gradient(45deg,#f2c76ecc 0 6px,#fff3d6cc 6px 12px)}
+/* dúvidas frequentes */
+.faq{max-width:820px;margin:26px auto 0;display:grid;gap:10px}
+.faq details{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:0 18px}
+body.natal .faq details{border-color:var(--goldline)}
+.faq summary{cursor:pointer;list-style:none;padding:16px 30px 16px 0;font-weight:600;position:relative}
+.faq summary::-webkit-details-marker{display:none}
+.faq summary::after{content:"+";position:absolute;right:0;top:50%;translate:0 -50%;width:26px;height:26px;border-radius:50%;display:grid;place-items:center;background:var(--rose);color:#fff;font-weight:600}
+body.natal .faq summary::after{background:var(--xred)}
+.faq details[open] summary::after{content:"–"}
+.faq details p{margin:0 0 16px;color:var(--soft)}
+.faq summary:focus-visible{outline:3px solid var(--gold);outline-offset:4px;border-radius:8px}
 </style>
 </head>
 <body class="natal">
@@ -268,7 +315,7 @@ body.natal .card .price{width:86px;height:86px;font-size:16px;margin-top:10px}bo
 <header><div class="bar">
   <a class="logo" href="#inicio"><b>A</b>Amor em Topo</a>
   <nav aria-label="Seções">
-    <a href="#presentes">🎁 Presentes</a><a href="#novidades">Novidades</a><a href="#kits">Kit Festa</a><a href="#topos">Topos</a><a href="#caixinhas">Caixinhas</a><a href="#imas">Ímãs</a><a href="#empresas">Empresas</a><a href="#quadros">Quadros</a>
+    <a href="#presentes">🎁 Presentes</a><a href="#novidades">Novidades</a><a href="#kits">Kit Festa</a><a href="#topos">Topos</a><a href="#caixinhas">Caixinhas</a><a href="#imas">Ímãs</a><a href="#empresas">Empresas</a><a href="#quadros">Quadros</a><a href="#duvidas">Dúvidas</a>
   </nav>
   <a class="btn wa" href="https://wa.me/5573991378081?text=Ol%C3%A1!%20Vim%20pelo%20cat%C3%A1logo%20da%20Amor%20em%20Topo%20%F0%9F%92%95"><span class="hsm">Falar no</span>WhatsApp</a>
 </div><div class="garland" aria-hidden="true"></div></header>
@@ -290,7 +337,18 @@ body.natal .card .price{width:86px;height:86px;font-size:16px;margin-top:10px}bo
   </figure>
 </div></section>
 
-<section class="band" id="presentes"><div class="in">
+<nav class="cats" aria-label="Categorias"><div class="in">
+  <a class="cat" href="#presentes"><span><img loading="lazy" src="img/ima_quadrados.jpg" alt=""></span><b>Presentes</b></a>
+  <a class="cat" href="#novidades"><span><img loading="lazy" src="img/n_toppers.jpg" alt=""></span><b>Novidades</b></a>
+  <a class="cat" href="#kits"><span><img loading="lazy" src="img/kit_safari.jpg" alt=""></span><b>Kit Festa</b></a>
+  <a class="cat" href="#topos"><span><img loading="lazy" src="img/hero.jpg" alt=""></span><b>Topos</b></a>
+  <a class="cat" href="#caixinhas"><span><img loading="lazy" src="img/c0_todas.jpg" alt=""></span><b>Caixinhas</b></a>
+  <a class="cat" href="#imas"><span><img loading="lazy" src="img/polaroide.jpg" alt=""></span><b>Ímãs</b></a>
+  <a class="cat" href="#empresas"><span><img loading="lazy" src="img/calendario.jpg" alt=""></span><b>Empresas</b></a>
+  <a class="cat" href="#quadros"><span><img loading="lazy" src="img/q_tigre_estante_v2.jpg" alt=""></span><b>Quadros</b></a>
+</div></nav>
+
+<section class="band" id="presentes"><div class="wv t" aria-hidden="true"></div><div class="wv b" aria-hidden="true"></div><div class="in">
   <div class="center">
     <div class="kick">🎁 Presentes de Natal</div>
     <h2>Presentes com foto e carinho, com preço de Natal.</h2>
@@ -519,6 +577,19 @@ body.natal .card .price{width:86px;height:86px;font-size:16px;margin-top:10px}bo
     <button type="button" class="arr next" aria-label="Próxima imagem">›</button>
     <div class="dots" id="dots3"></div>
   </figure>
+</div></section>
+
+<section class="band" id="duvidas"><div class="in">
+  <div class="center"><div class="kick">Dúvidas frequentes</div>
+  <h2>Ficou alguma dúvida?</h2></div>
+  <div class="faq">
+    <details><summary>Qual é o prazo de produção?</summary><p>Até 3 dias úteis depois que você aprova a arte. Para datas próximas, chame no WhatsApp para conferirmos a agenda.</p></details>
+    <details><summary>Como funciona o pagamento?</summary><p>Pedimos 50% de sinal para reservar a data na agenda do ateliê. O restante é combinado no WhatsApp antes da entrega.</p></details>
+    <details><summary>Eu vejo a arte antes de produzir?</summary><p>Sim. Você recebe a arte pelo WhatsApp e só entra em produção depois que você aprova.</p></details>
+    <details><summary>Como mando a foto para os ímãs e calendários?</summary><p>Pelo WhatsApp, como arquivo ou na melhor qualidade que tiver. Fotos nítidas e bem iluminadas ficam mais bonitas impressas.</p></details>
+    <details><summary>Como o pedido é entregue?</summary><p>Entrega ou retirada a combinar. Os topos vão montados e com palito, prontos para o bolo. As caixinhas vão montadas ou no formato pegue e monte, você escolhe.</p></details>
+    <details><summary>Faz no tema que eu quiser?</summary><p>Sim. Tudo é personalizado com o tema, as cores, o nome e a idade de quem vai comemorar. Mande a sua ideia ou uma foto de referência.</p></details>
+  </div>
 </div></section>
 
 <footer class="band"><div class="in">
