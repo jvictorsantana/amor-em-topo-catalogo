@@ -476,7 +476,7 @@ const card=k=>`<article class="card${k.best?" best":""}"><div class="bd">
   <div class="acts"><a class="btn wa" href="${WA}${encodeURIComponent(`Olá! Quero esse: ${k.nome} - ${k.preco}\n${k.itens.map(i=>"• "+i).join("\n")}\nPersonalização: ${k.pers}`)}">Quero esse</a>
   <button type="button" data-copy="${encodeURIComponent(`${k.nome} - ${k.preco}\n${k.itens.map(i=>"• "+i).join("\n")}\nPersonalização: ${k.pers}\nPedidos: https://wa.me/5573991378081`)}">Copiar descrição</button></div>
 </div></article>`;
-document.querySelectorAll(".imgrid .phd,.ptab .ph").forEach(h=>{const t=document.createElement("span");t.className="pnat";t.textContent="preço de Natal";h.append(t)});
+document.querySelectorAll(".phd").forEach(h=>{const t=document.createElement("span");t.className="pnat";t.textContent="preço de Natal";h.append(t)});
 document.getElementById("kitCards").innerHTML=kits.map(card).join("");
 document.getElementById("boxCards").innerHTML=caixas.map(card).join("");
 document.getElementById("avulsos").innerHTML=avulsos.map(([n,v])=>`<tr><td>${n}</td><td>${v}</td></tr>`).join("");
