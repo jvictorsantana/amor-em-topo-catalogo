@@ -1,0 +1,46 @@
+<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 400 360'><defs>
+<linearGradient id='sat' x1='0' y1='0' x2='1' y2='1'><stop offset='0' stop-color='#e8263f'/><stop offset='.28' stop-color='#ff5a6c'/><stop offset='.42' stop-color='#d3122f'/><stop offset='.7' stop-color='#b30c26'/><stop offset='.86' stop-color='#e0283f'/><stop offset='1' stop-color='#8e0a1f'/></linearGradient>
+<linearGradient id='satB' x1='0' y1='0' x2='0' y2='1'><stop offset='0' stop-color='#c8102c'/><stop offset='.4' stop-color='#ec3a50'/><stop offset='.6' stop-color='#b00c25'/><stop offset='1' stop-color='#7a0819'/></linearGradient>
+<linearGradient id='tail' x1='0' y1='0' x2='.6' y2='1'><stop offset='0' stop-color='#9a0b22'/><stop offset='.25' stop-color='#e3253c'/><stop offset='.45' stop-color='#ff6476'/><stop offset='.6' stop-color='#c9112d'/><stop offset='1' stop-color='#8c0a1e'/></linearGradient>
+<linearGradient id='inside' x1='0' y1='0' x2='1' y2='0'><stop offset='0' stop-color='#5a0612'/><stop offset='1' stop-color='#9a0b22'/></linearGradient>
+<linearGradient id='knot' x1='0' y1='0' x2='1' y2='0'><stop offset='0' stop-color='#9a0b22'/><stop offset='.35' stop-color='#ff5a6c'/><stop offset='.55' stop-color='#d3122f'/><stop offset='1' stop-color='#7a0819'/></linearGradient>
+<linearGradient id='au' x1='0' y1='0' x2='1' y2='1'><stop offset='0' stop-color='#fff0b0'/><stop offset='.3' stop-color='#e0a838'/><stop offset='.55' stop-color='#a8741e'/><stop offset='.8' stop-color='#f3cd6a'/><stop offset='1' stop-color='#b9822a'/></linearGradient>
+<radialGradient id='bell' cx='.35' cy='.3' r='.8'><stop offset='0' stop-color='#fff4c4'/><stop offset='.4' stop-color='#e9b548'/><stop offset='1' stop-color='#8a5c12'/></radialGradient>
+<radialGradient id='berry' cx='.35' cy='.3' r='.7'><stop offset='0' stop-color='#ff8a94'/><stop offset='.5' stop-color='#d3122f'/><stop offset='1' stop-color='#7a0819'/></radialGradient>
+<linearGradient id='leaf' x1='0' y1='0' x2='1' y2='1'><stop offset='0' stop-color='#3f9a5e'/><stop offset='.5' stop-color='#1d6a3c'/><stop offset='1' stop-color='#0e4426'/></linearGradient>
+<filter id='ds' x='-15%' y='-15%' width='130%' height='140%'><feDropShadow dx='0' dy='4' stdDeviation='4' flood-color='#4a0a16' flood-opacity='.3'/></filter>
+<filter id='soft'><feGaussianBlur stdDeviation='2.2'/></filter>
+</defs><g filter='url(#ds)'><g>
+<!-- cauda -->
+<path d='M186 148 C168 196 132 250 78 322 L122 312 L140 352 C180 292 206 224 214 160Z' fill='url(#tail)' stroke='url(#au)' stroke-width='9' stroke-linejoin='round' paint-order='stroke'/>
+<path d='M188 150 C182 172 176 186 168 204 C182 192 194 178 202 162Z' fill='#6e0716' opacity='.55'/>
+<path d='M178 216 C164 248 146 280 120 312' stroke='#fff' stroke-opacity='.35' stroke-width='5' fill='none' filter='url(#soft)'/>
+<!-- alça de trás -->
+<path d='M184 118 C150 58 74 30 34 62 C8 84 14 150 42 178 C84 204 152 174 186 146Z' fill='url(#satB)' stroke='url(#au)' stroke-width='9' stroke-linejoin='round' paint-order='stroke'/>
+<path d='M44 70 C22 92 24 150 46 170 C62 150 64 96 44 70Z' fill='url(#inside)'/>
+<path d='M60 58 C100 46 150 74 176 112' stroke='#fff' stroke-opacity='.45' stroke-width='6' fill='none' filter='url(#soft)'/>
+<!-- alça da frente -->
+<path d='M186 126 C160 92 106 84 80 110 C58 132 66 180 96 196 C132 212 170 178 188 150Z' fill='url(#sat)' stroke='url(#au)' stroke-width='9' stroke-linejoin='round' paint-order='stroke'/>
+<path d='M88 116 C72 134 74 176 98 190 C108 170 108 132 88 116Z' fill='url(#inside)'/>
+<path d='M104 106 C134 98 162 112 180 132' stroke='#fff' stroke-opacity='.5' stroke-width='5' fill='none' filter='url(#soft)'/>
+<path d='M110 186 C140 186 164 170 182 150' stroke='#5a0612' stroke-opacity='.35' stroke-width='4' fill='none' filter='url(#soft)'/>
+</g><g transform='translate(400 0) scale(-1 1)'>
+<!-- cauda -->
+<path d='M186 148 C168 196 132 250 78 322 L122 312 L140 352 C180 292 206 224 214 160Z' fill='url(#tail)' stroke='url(#au)' stroke-width='9' stroke-linejoin='round' paint-order='stroke'/>
+<path d='M188 150 C182 172 176 186 168 204 C182 192 194 178 202 162Z' fill='#6e0716' opacity='.55'/>
+<path d='M178 216 C164 248 146 280 120 312' stroke='#fff' stroke-opacity='.35' stroke-width='5' fill='none' filter='url(#soft)'/>
+<!-- alça de trás -->
+<path d='M184 118 C150 58 74 30 34 62 C8 84 14 150 42 178 C84 204 152 174 186 146Z' fill='url(#satB)' stroke='url(#au)' stroke-width='9' stroke-linejoin='round' paint-order='stroke'/>
+<path d='M44 70 C22 92 24 150 46 170 C62 150 64 96 44 70Z' fill='url(#inside)'/>
+<path d='M60 58 C100 46 150 74 176 112' stroke='#fff' stroke-opacity='.45' stroke-width='6' fill='none' filter='url(#soft)'/>
+<!-- alça da frente -->
+<path d='M186 126 C160 92 106 84 80 110 C58 132 66 180 96 196 C132 212 170 178 188 150Z' fill='url(#sat)' stroke='url(#au)' stroke-width='9' stroke-linejoin='round' paint-order='stroke'/>
+<path d='M88 116 C72 134 74 176 98 190 C108 170 108 132 88 116Z' fill='url(#inside)'/>
+<path d='M104 106 C134 98 162 112 180 132' stroke='#fff' stroke-opacity='.5' stroke-width='5' fill='none' filter='url(#soft)'/>
+<path d='M110 186 C140 186 164 170 182 150' stroke='#5a0612' stroke-opacity='.35' stroke-width='4' fill='none' filter='url(#soft)'/>
+</g>
+<path d='M178 106 C190 100 210 100 222 106 C228 126 228 148 222 166 C210 172 190 172 178 166 C172 148 172 126 178 106Z' fill='url(#knot)' stroke='url(#au)' stroke-width='9' stroke-linejoin='round' paint-order='stroke'/>
+<path d='M184 112 C192 124 192 150 184 160' stroke='#5a0612' stroke-opacity='.4' stroke-width='2.5' fill='none'/>
+<path d='M216 112 C208 124 208 150 216 160' stroke='#5a0612' stroke-opacity='.4' stroke-width='2.5' fill='none'/>
+<path d='M194 110 C198 124 198 146 194 160' stroke='#fff' stroke-opacity='.55' stroke-width='4' fill='none' filter='url(#soft)'/>
+<g transform='translate(192 182) rotate(170) scale(1.45)'><path d='M0 0 C14 -10 22 -4 30 -14 C32 -4 42 -4 48 -12 C48 -2 58 2 66 -4 C62 8 70 14 78 12 C66 24 44 26 30 22 C16 18 6 10 0 0Z' fill='url(#leaf)' stroke='#0b3a20' stroke-width='1.2'/><path d='M4 2 C24 8 46 12 74 10' stroke='#9fd3a8' stroke-width='1.5' fill='none' opacity='.7'/></g><g transform='translate(208 182) rotate(10) scale(1.45)'><path d='M0 0 C14 -10 22 -4 30 -14 C32 -4 42 -4 48 -12 C48 -2 58 2 66 -4 C62 8 70 14 78 12 C66 24 44 26 30 22 C16 18 6 10 0 0Z' fill='url(#leaf)' stroke='#0b3a20' stroke-width='1.2'/><path d='M4 2 C24 8 46 12 74 10' stroke='#9fd3a8' stroke-width='1.5' fill='none' opacity='.7'/></g><g transform='rotate(-14 181 208)'><circle cx='181' cy='208' r='23' fill='url(#bell)' stroke='#7a5210' stroke-width='1.2'/><path d='M164 210 C173 214 189 214 198 210' stroke='#9a6a18' stroke-width='2' fill='none'/><path d='M181 214 L181 222' stroke='#3a2608' stroke-width='4' stroke-linecap='round'/><circle cx='181' cy='216' r='3.2' fill='#3a2608'/><path d='M181 194 l2.4 5 l5.4 .6 l-4 3.6 l1.2 5.3 l-5 -2.8 l-5 2.8 l1.2 -5.3 l-4 -3.6 l5.4 -.6z' fill='#5a3a0c'/><ellipse cx='173' cy='200' rx='5' ry='3' fill='#fff' opacity='.65' transform='rotate(-30 173 200)'/><rect x='177' y='183' width='8' height='7' rx='2' fill='url(#au)'/></g><g transform='rotate(14 219 208)'><circle cx='219' cy='208' r='23' fill='url(#bell)' stroke='#7a5210' stroke-width='1.2'/><path d='M202 210 C211 214 227 214 236 210' stroke='#9a6a18' stroke-width='2' fill='none'/><path d='M219 214 L219 222' stroke='#3a2608' stroke-width='4' stroke-linecap='round'/><circle cx='219' cy='216' r='3.2' fill='#3a2608'/><path d='M219 194 l2.4 5 l5.4 .6 l-4 3.6 l1.2 5.3 l-5 -2.8 l-5 2.8 l1.2 -5.3 l-4 -3.6 l5.4 -.6z' fill='#5a3a0c'/><ellipse cx='211' cy='200' rx='5' ry='3' fill='#fff' opacity='.65' transform='rotate(-30 211 200)'/><rect x='215' y='183' width='8' height='7' rx='2' fill='url(#au)'/></g><circle cx='200' cy='166' r='11' fill='url(#berry)'/><circle cx='196.2' cy='162.2' r='3.1' fill='#fff' opacity='.7'/><circle cx='184' cy='172' r='9' fill='url(#berry)'/><circle cx='180.8' cy='168.8' r='2.5' fill='#fff' opacity='.7'/><circle cx='216' cy='172' r='9' fill='url(#berry)'/><circle cx='212.8' cy='168.8' r='2.5' fill='#fff' opacity='.7'/><circle cx='192' cy='184' r='8' fill='url(#berry)'/><circle cx='189.2' cy='181.2' r='2.2' fill='#fff' opacity='.7'/><circle cx='208' cy='184' r='8' fill='url(#berry)'/><circle cx='205.2' cy='181.2' r='2.2' fill='#fff' opacity='.7'/></g></svg>

@@ -310,6 +310,15 @@ body.natal .faq summary::after{background:var(--xred)}
 .faq details[open] summary::after{content:"–"}
 .faq details p{margin:0 0 16px;color:var(--soft)}
 .faq summary:focus-visible{outline:3px solid var(--gold);outline-offset:4px;border-radius:8px}
+
+/* laço de cetim e guirlanda cheia (v4) */
+body.natal .garland{height:72px;margin-bottom:-52px;position:relative;z-index:4;background:url(img/natal_guirlanda.webp) 0 0/auto 72px repeat-x;pointer-events:none}
+@media(max-width:600px){body.natal .garland{height:50px;margin-bottom:-36px;background-size:auto 50px}}
+body.natal .convite{margin-top:40px;padding-top:96px}
+@media(max-width:600px){body.natal .convite{padding-top:80px}}
+body.natal .convite::before{top:-66px;width:156px;height:140px;background-image:url(img/natal_laco_azevinho.svg)}
+body.natal .hero figure.slider::before{top:-46px;right:6px;width:112px;height:100px;background-image:url(img/natal_laco_cetim.svg);rotate:10deg}
+@media(max-width:600px){body.natal .convite::before{top:-56px;width:128px;height:115px}}
 </style>
 </head>
 <body class="natal">
@@ -320,7 +329,8 @@ body.natal .faq summary::after{background:var(--xred)}
     <a href="#presentes">🎁 Presentes</a><a href="#novidades">Novidades</a><a href="#kits">Kit Festa</a><a href="#topos">Topos</a><a href="#caixinhas">Caixinhas</a><a href="#imas">Ímãs</a><a href="#empresas">Empresas</a><a href="#quadros">Quadros</a><a href="#duvidas">Dúvidas</a>
   </nav>
   <a class="btn wa" href="https://wa.me/5573991378081?text=Ol%C3%A1!%20Vim%20pelo%20cat%C3%A1logo%20da%20Amor%20em%20Topo%20%F0%9F%92%95"><span class="hsm">Falar no</span>WhatsApp</a>
-</div><div class="garland" aria-hidden="true"></div></header>
+</div></header>
+<div class="garland" aria-hidden="true"></div>
 
 <section class="band hero" id="inicio"><div class="in">
   <div class="convite">
