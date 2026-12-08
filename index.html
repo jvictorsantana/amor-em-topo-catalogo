@@ -263,8 +263,8 @@ body.natal .hero .row .btn{font-size:14px}
 body.natal .card .price{width:86px;height:86px;font-size:16px;margin-top:10px}body.natal .card .price small{font-size:9px}}
 
 /* ===== melhorias Pinterest: atalhos, ondas, etapas em círculo, textura de papel, dúvidas ===== */
-body{background-image:url(img/papel.svg)}
-body.natal{background-image:url(img/papel.svg),radial-gradient(circle at 12% 8%,light-dark(#f7e3b5,#3a2a14) 0,transparent 26%)}
+body{background-image:url(img/kraft.svg)}
+body.natal{background-image:url(img/kraft.svg),radial-gradient(circle at 12% 8%,light-dark(#f7e3b5,#3a2a14) 0,transparent 26%)}
 /* atalhos por categoria */
 .cats{padding:22px max(5vw,16px) 30px}
 .cats .in{display:flex;gap:clamp(12px,2.2vw,28px);justify-content:center;overflow-x:auto;scrollbar-width:none;padding:6px 4px}
@@ -281,8 +281,10 @@ body.natal{background-image:url(img/papel.svg),radial-gradient(circle at 12% 8%,
 .band.alt::before,.band.alt::after,body.natal #presentes .wv{content:"";position:absolute;left:0;right:0;height:26px;pointer-events:none;-webkit-mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 1200 40' preserveAspectRatio='none'%3E%3Cpath d='M0 40 V22 C150 2 300 2 450 18 C600 34 750 34 900 16 C1000 6 1100 4 1200 14 V40Z' fill='%23000'/%3E%3C/svg%3E") 0 0/100% 100%;mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 1200 40' preserveAspectRatio='none'%3E%3Cpath d='M0 40 V22 C150 2 300 2 450 18 C600 34 750 34 900 16 C1000 6 1100 4 1200 14 V40Z' fill='%23000'/%3E%3C/svg%3E") 0 0/100% 100%}
 .band.alt::before{top:-25px;background:light-dark(#fbeee9,#271b1f)}
 .band.alt::after{bottom:-25px;background:light-dark(#fbeee9,#271b1f);transform:scaleY(-1) scaleX(-1);z-index:1}
-.band.alt{background:light-dark(#fbeee9,#271b1f) url(img/papel.svg)}
-body.natal .alt{background-image:url(img/papel.svg),radial-gradient(1.6px 1.6px at 30px 40px,light-dark(#e0b65a88,#f2c76e44),transparent);background-size:240px 240px,120px 110px}
+.band.alt{background:light-dark(#f1e0cf,#271b1f) url(img/kraft.svg)}
+.band.alt::before,.band.alt::after{background:light-dark(#f1e0cf,#271b1f)!important}
+body.natal .alt{background-color:light-dark(#f1e0cf,#271b1f)}
+body.natal .alt{background-image:url(img/kraft.svg),radial-gradient(1.6px 1.6px at 30px 40px,light-dark(#e0b65a88,#f2c76e44),transparent);background-size:300px 300px,120px 110px}
 .band.alt + .band.alt::before,#presentes + .band.alt::before{display:none}
 .band.alt:has(+ .band.alt)::after{display:none}
 .band.alt:has(+ footer)::after{display:none}
