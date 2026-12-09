@@ -665,30 +665,54 @@ if(matchMedia('(prefers-reduced-motion: reduce)').matches){ctl.autoRotate=false;
 const ro=new ResizeObserver(()=>{const w=stage.clientWidth,h=stage.clientHeight;renderer.setSize(w,h,false);cam.aspect=w/h;cam.updateProjectionMatrix();});
 ro.observe(stage);
 setInterval(()=>{if(Math.abs(cam.aspect-lastA)>.15&&A&&!anim?.playing){lastA=cam.aspect;build.framed=false;build();}},400);
-let recHook=null;
-renderer.setAnimationLoop(()=>{if(anim?.playing)applyAnim((performance.now()-anim.t)/1000);if(recHook)recHook.pre();ctl.update();renderer.render(scene,cam);if(recHook)recHook.post();});
+let recHook=null,recBusy=false;
+renderer.setAnimationLoop(()=>{if(recBusy)return;if(anim?.playing)applyAnim((performance.now()-anim.t)/1000);if(recHook)recHook.pre();ctl.update();renderer.render(scene,cam);if(recHook)recHook.post();});
 // vídeo do bolo girando (uma volta), quadrado, com fundo e nome, para catálogo e redes
 $('vid').addEventListener('click',async()=>{
   if(recHook||!A)return;const btn=$('vid'),msg=$('vidMsg');
-  const types=['video/mp4;codecs=avc1','video/mp4','video/webm;codecs=vp9','video/webm'];const mime=window.MediaRecorder&&types.find(t=>MediaRecorder.isTypeSupported(t));
-  if(!mime){msg.textContent='Este navegador não grava vídeo. Tente pelo Chrome ou Edge.';return;}
+  const S=1080,SS=window.__SS||2160,FPS=window.__FPS||60,NF=Math.round(FPS*(window.__SEC||9));
+  const useWC=!!(window.VideoEncoder&&window.VideoFrame);
+  const types=['video/mp4;codecs=avc1','video/mp4','video/webm;codecs=vp9','video/webm'];const mime=!useWC&&window.MediaRecorder&&types.find(t=>MediaRecorder.isTypeSupported(t));
+  if(!useWC&&!mime){msg.textContent='Este navegador não grava vídeo. Tente pelo Chrome ou Edge.';return;}
   if(anim&&anim.playing){anim.playing=false;build();}
-  const S=1080,out=document.createElement('canvas');out.width=out.height=S;const g=out.getContext('2d');
-  const spin0=$('spin').checked;ctl.autoRotate=false;renderer.setSize(S,S,false);cam.aspect=1;cam.updateProjectionMatrix();build.framed=false;build();
-  const rot0=group.rotation.y,face=Math.atan2(cam.position.x-ctl.target.x,cam.position.z-ctl.target.z),DUR=8000,name=$('name').value.trim()||'Seu bolo',logo=document.querySelector('.logo');
-  const strm=out.captureStream(0),trk=strm.getVideoTracks()[0],NF=window.__NF||240;let fi=0;const rec=new MediaRecorder(strm,{mimeType:mime,videoBitsPerSecond:8e6}),chunks=[];rec.ondataavailable=e=>{if(e.data.size)chunks.push(e.data)};
-  let t0=0;btn.disabled=true;msg.textContent='Gravando o vídeo… (8 segundos)';
-  const done=new Promise(res=>rec.onstop=res);
-  recHook={pre:()=>{t0=1;group.rotation.y=face+Math.PI*2*Math.min(1,fi/NF);},
-    post:()=>{const bg=g.createRadialGradient(S/2,S*.45,S*.1,S/2,S/2,S*.75);bg.addColorStop(0,'#fff7f8');bg.addColorStop(1,'#f3d3db');g.fillStyle=bg;g.fillRect(0,0,S,S);
-      g.drawImage(renderer.domElement,0,0,S,S);
-      g.fillStyle='#a8264f';g.textAlign='center';g.font='700 64px Georgia, "Times New Roman", serif';g.fillText(name,S/2,96);
-      if(logo&&logo.naturalWidth){const lh=70,lw=lh*logo.naturalWidth/logo.naturalHeight;g.globalAlpha=.9;g.fillStyle='rgba(160,44,84,.92)';g.beginPath();g.roundRect(S/2-lw/2-22,S-lh-46,lw+44,lh+24,20);g.fill();g.globalAlpha=1;g.drawImage(logo,S/2-lw/2,S-lh-34,lw,lh);}
-      if(rec.state==='recording'){trk.requestFrame&&trk.requestFrame();if(++fi>NF)rec.stop();}}};
-  rec.start(250);await done;recHook=null;group.rotation.y=rot0;
-  const w=stage.clientWidth,h=stage.clientHeight;renderer.setSize(w,h,false);cam.aspect=w/h;cam.updateProjectionMatrix();build.framed=false;build();ctl.autoRotate=spin0;
-  const ext=mime.includes('mp4')?'mp4':'webm',blob=new Blob(chunks,{type:mime.split(';')[0]});
-  const fname='bolo-3d-'+name.toLowerCase().normalize('NFD').replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'')+'.'+ext;btn.disabled=false;
+  btn.disabled=true;msg.textContent='Preparando o vídeo…';
+  const out=document.createElement('canvas');out.width=out.height=S;const g=out.getContext('2d');g.imageSmoothingQuality='high';
+  const spin0=$('spin').checked,pr0=renderer.getPixelRatio();ctl.autoRotate=false;
+  // renderiza em 2160 e reduz para 1080: bordas mais lisas e arte mais nítida
+  renderer.setPixelRatio(1);renderer.setSize(SS,SS,false);cam.aspect=1;cam.updateProjectionMatrix();build.framed=false;build(true);
+  // começa com a montagem (base, bolo, arte), uma pausa curta e depois uma volta completa
+  const AN=Math.ceil((anim.end+.2)*FPS),HOLD=Math.round(.6*FPS),TOT=AN+HOLD+NF;
+  const rot0=group.rotation.y,face=Math.atan2(cam.position.x-ctl.target.x,cam.position.z-ctl.target.z),name=$('name').value.trim()||'Seu bolo',logo=document.querySelector('.logo');
+  const ease=p=>p; // giro com velocidade constante (volta fecha sem pulo)
+  const draw=i=>{if(i<AN){group.rotation.y=face;applyAnim(i/FPS);}else{if(i===AN)applyAnim(1e9);group.rotation.y=face+Math.PI*2*ease(Math.max(0,i-AN-HOLD)/NF);}ctl.autoRotate=false;ctl.update();renderer.render(scene,cam);
+    const bg=g.createRadialGradient(S/2,S*.45,S*.1,S/2,S/2,S*.75);bg.addColorStop(0,'#fff7f8');bg.addColorStop(1,'#f3d3db');g.fillStyle=bg;g.fillRect(0,0,S,S);
+    g.drawImage(renderer.domElement,0,0,S,S);
+    g.fillStyle='#a8264f';g.textAlign='center';g.font='700 64px Georgia, "Times New Roman", serif';g.fillText(name,S/2,96);
+    if(logo&&logo.naturalWidth){const lh=70,lw=lh*logo.naturalWidth/logo.naturalHeight;g.fillStyle='rgba(160,44,84,.92)';g.beginPath();g.roundRect(S/2-lw/2-22,S-lh-46,lw+44,lh+24,20);g.fill();g.drawImage(logo,S/2-lw/2,S-lh-34,lw,lh);}};
+  let blob=null,ext='mp4',err=null;recHook={pre(){},post(){}};recBusy=true;
+  try{
+    if(useWC){
+      const {Muxer,ArrayBufferTarget}=await import('https://cdn.jsdelivr.net/npm/mp4-muxer@5.2.2/build/mp4-muxer.mjs');
+      const cfgs=['avc1.640034','avc1.64002A','avc1.640028','avc1.4D0028'].map(codec=>({codec,width:S,height:S,bitrate:16e6,framerate:FPS,avc:{format:'avc'}}));
+      let cfg=null;for(const c of cfgs){try{if((await VideoEncoder.isConfigSupported(c)).supported){cfg=c;break}}catch{}}
+      if(!cfg)throw new Error('codec');
+      const muxer=new Muxer({target:new ArrayBufferTarget(),video:{codec:'avc',width:S,height:S,frameRate:FPS},fastStart:'in-memory'});
+      const enc=new VideoEncoder({output:(c,m)=>muxer.addVideoChunk(c,m),error:e=>{err=e}});enc.configure(cfg);
+      for(let i=0;i<TOT;i++){draw(i);const fr=new VideoFrame(out,{timestamp:Math.round(i*1e6/FPS),duration:Math.round(1e6/FPS)});enc.encode(fr,{keyFrame:i%FPS===0});fr.close();
+        if(err)throw err;while(enc.encodeQueueSize>6)await new Promise(r=>setTimeout(r,5));
+        if(i%10===0){msg.textContent='Gravando o vídeo… '+Math.round(i/TOT*100)+'%';await new Promise(r=>requestAnimationFrame(r));}}
+      await enc.flush();muxer.finalize();blob=new Blob([muxer.target.buffer],{type:'video/mp4'});
+    }else{
+      const strm=out.captureStream(0),trk=strm.getVideoTracks()[0],rec=new MediaRecorder(strm,{mimeType:mime,videoBitsPerSecond:12e6}),chunks=[];rec.ondataavailable=e=>{if(e.data.size)chunks.push(e.data)};
+      const done=new Promise(r=>rec.onstop=r);rec.start(250);
+      for(let i=0;i<TOT;i++){draw(i);trk.requestFrame&&trk.requestFrame();await new Promise(r=>setTimeout(r,1000/FPS));if(i%10===0)msg.textContent='Gravando o vídeo… '+Math.round(i/TOT*100)+'%';}
+      rec.stop();await done;ext=mime.includes('mp4')?'mp4':'webm';blob=new Blob(chunks,{type:mime.split(';')[0]});
+    }
+  }catch(e){err=e;}
+  recHook=null;recBusy=false;group.rotation.y=rot0;applyAnim(1e9);anim.playing=false;renderer.setPixelRatio(pr0);
+  const w=stage.clientWidth,h=stage.clientHeight;renderer.setSize(w,h,false);cam.aspect=w/h;cam.updateProjectionMatrix();build.framed=false;build();ctl.autoRotate=spin0;btn.disabled=false;
+  if(!blob){msg.textContent='Não consegui gravar o vídeo neste navegador. Tente pelo Chrome ou Edge.';return;}
+  const fname='bolo-3d-'+name.toLowerCase().normalize('NFD').replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'')+'.'+ext;
   let dl=null;try{dl=window.claude?await window.claude.use('downloads'):null}catch{}
   if(dl){try{await dl.save({filename:fname,data:blob});msg.textContent='Vídeo pronto: '+fname;}catch(e){try{await dl.save({filename:fname,data:new Uint8Array(await blob.arrayBuffer())});msg.textContent='Vídeo pronto: '+fname;}catch(e2){msg.textContent='O download foi cancelado.';}}return;}
   const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=fname;document.body.appendChild(a);a.click();a.remove();
