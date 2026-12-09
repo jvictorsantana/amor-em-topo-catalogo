@@ -688,8 +688,11 @@ $('vid').addEventListener('click',async()=>{
   rec.start(250);await done;recHook=null;group.rotation.y=rot0;
   const w=stage.clientWidth,h=stage.clientHeight;renderer.setSize(w,h,false);cam.aspect=w/h;cam.updateProjectionMatrix();build.framed=false;build();ctl.autoRotate=spin0;
   const ext=mime.includes('mp4')?'mp4':'webm',blob=new Blob(chunks,{type:mime.split(';')[0]});
-  const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='bolo-3d-'+name.toLowerCase().normalize('NFD').replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'')+'.'+ext;document.body.appendChild(a);a.click();a.remove();
-  setTimeout(()=>URL.revokeObjectURL(a.href),60000);btn.disabled=false;msg.textContent='Vídeo pronto ('+ext.toUpperCase()+'). Se não baixou sozinho, abra pelo site do bolo 3D.';
+  const fname='bolo-3d-'+name.toLowerCase().normalize('NFD').replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'')+'.'+ext;btn.disabled=false;
+  let dl=null;try{dl=window.claude?await window.claude.use('downloads'):null}catch{}
+  if(dl){try{await dl.save({filename:fname,data:blob});msg.textContent='Vídeo pronto: '+fname;}catch(e){try{await dl.save({filename:fname,data:new Uint8Array(await blob.arrayBuffer())});msg.textContent='Vídeo pronto: '+fname;}catch(e2){msg.textContent='O download foi cancelado.';}}return;}
+  const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=fname;document.body.appendChild(a);a.click();a.remove();
+  setTimeout(()=>URL.revokeObjectURL(a.href),60000);msg.textContent='Vídeo pronto: '+fname;
 });
 const SITE=true;
 const boloId=(location.pathname.match(/\/b\/([A-Za-z0-9_-]{6,40})/)||[])[1]||new URLSearchParams(location.search).get('b');
