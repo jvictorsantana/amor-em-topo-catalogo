@@ -341,7 +341,7 @@ function load(src,saved){
       $('cBolo').value=hex(A.body);if(A.board&&A.boardRatio)$('cBase').value=hex(A.board);
       $('alt').value=(Math.round((+$('dia').value)*A.hRatio*2)/2).toString();
       $('metal').checked=A.isGold;
-      if(saved){for(const k of ['dia','alt','cBolo','cBase','cam','name'])if(saved[k]!=null)$(k).value=saved[k];$('metal').checked=!!saved.metal;$('title').textContent=saved.name||'Seu bolo';}
+      if(saved){for(const k of ['dia','alt','cBolo','cBase','cam','name'])if(saved[k]!=null)$(k).value=saved[k];$('metal').checked=!!saved.metal;$('title').textContent=saved.name||'Seu bolo';document.querySelector('.cap p').textContent='Veja seu bolo sendo montado, com carinho';}
       describe(A);play();$('load')?.remove();resetLink();
     }catch(e){$('diag').textContent=e.message+' Tente uma imagem com o bolo de frente e fundo liso.';}};
   img.src=src;
@@ -388,7 +388,7 @@ $('del').addEventListener('click',async()=>{const id=$('link').value.split('/b/'
   const r=await fetch('/api/bolo?id='+encodeURIComponent(id),{method:'DELETE',headers:{'x-key':$('key').value.trim()}});
   if(r.ok){resetLink();$('shareMsg').textContent='Link apagado. O cliente não consegue mais abrir.';}else $('shareMsg').textContent='Não consegui apagar o link.';});
 if(boloId){
-  document.body.classList.add('client','viewer');$('load').textContent='Carregando seu bolo…';
+  document.body.classList.add('client','viewer');$('load').textContent='Carregando seu bolo…';$('title').textContent='';document.querySelector('.cap p').textContent='Carregando…';
   fetch('/api/bolo?id='+encodeURIComponent(boloId)).then(r=>r.ok?r.json():Promise.reject()).then(j=>load(j.img,j.p)).catch(()=>{$('load').textContent='Este link não está mais disponível.';$('title').textContent='Amor em Topo';});
 }else load(SAMPLE);
 }
