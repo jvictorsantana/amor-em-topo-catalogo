@@ -141,10 +141,10 @@ const dist=(a,b)=>Math.hypot(a[0]-b[0],a[1]-b[1],a[2]-b[2]);
 const hex=c=>'#'+c.slice(0,3).map(v=>Math.round(v).toString(16).padStart(2,'0')).join('');
 
 function analyze(img){
-  const sc=Math.min(1,2400/Math.max(img.naturalWidth,img.naturalHeight));
+  const mxd=Math.max(img.naturalWidth,img.naturalHeight),sc=mxd<1000?1200/mxd:Math.min(1,2400/mxd);
   const w=Math.round(img.naturalWidth*sc),h=Math.round(img.naturalHeight*sc);
   const cv=document.createElement('canvas');cv.width=w;cv.height=h;
-  const g=cv.getContext('2d',{willReadFrequently:true});g.drawImage(img,0,0,w,h);
+  const g=cv.getContext('2d',{willReadFrequently:true});g.imageSmoothingEnabled=true;g.imageSmoothingQuality='high';g.drawImage(img,0,0,w,h);
   const d=g.getImageData(0,0,w,h).data;
   const px=(x,y)=>{x=Math.max(0,Math.min(w-1,Math.round(x)));y=Math.max(0,Math.min(h-1,Math.round(y)));const i=(y*w+x)*4;return [d[i],d[i+1],d[i+2],d[i+3]]};
   const cs=[px(1,1),px(w-2,1),px(1,h-2),px(w-2,h-2)];
@@ -158,30 +158,69 @@ function analyze(img){
     let best=null;for(const o of m.values())if(!best||o[0]>best[0])best=o;
     return best?[best[1]/best[0],best[2]/best[0],best[3]/best[0]]:null;
   }
-  const body=mode(w*.2,h*.35,w*.8,h*.9,[]);
+  const body=(()=>{const m=new Map();
+    for(let y=Math.round(h*.3);y<h*.92;y+=2)for(let x=Math.round(w*.15);x<w*.85;x+=2){const p=px(x,y);if(isBg(p))continue;
+      const mxc=Math.max(p[0],p[1],p[2]),mnc=Math.min(p[0],p[1],p[2]),sat=mxc?(mxc-mnc)/mxc:0,wt=(1-sat)**3*(.4+mxc/255);
+      const k=(p[0]>>4)<<8|(p[1]>>4)<<4|p[2]>>4;const o=m.get(k)||[0,0,0,0,0];o[0]+=wt;o[1]+=p[0];o[2]+=p[1];o[3]+=p[2];o[4]++;m.set(k,o);}
+    let bo=null;for(const o of m.values())if(!bo||o[0]>bo[0])bo=o;return bo?[bo[1]/bo[4],bo[2]/bo[4],bo[3]/bo[4]]:null})();
   if(!body)throw new Error('Não encontrei o bolo na imagem.');
-  const isBody=p=>!isBg(p)&&dist(p,body)<35;
-  // colunas com bastante "bolo" = largura do bolo
-  const col=new Array(w).fill(0);
-  for(let x=0;x<w;x++)for(let y=0;y<h;y+=2)if(isBody(px(x,y)))col[x]++;
-  const mx=Math.max(...col);const L=col.findIndex(c=>c>mx*.3),R=w-1-[...col].reverse().findIndex(c=>c>mx*.3);
+  // "parece bolo": mesma cor do bolo, aceitando sombra e luz
+  const bs=body[0]+body[1]+body[2];
+  const cakeLike=p=>{if(isBg(p))return false;const sp=p[0]+p[1]+p[2]+1,ra=sp/bs;if(ra<.7||ra>1.15)return false;const f=bs/sp;return dist([p[0]*f,p[1]*f,p[2]*f],body)<28};
+  // linhas da lateral: a largura de bolo que mais se repete
+  const rows=[];
+  for(let y=0;y<h;y++){let a=-1,b2=-1;for(let x=0;x<w;x+=1){if(cakeLike(px(x,y))){if(a<0)a=x;b2=x;}}if(a>=0&&b2-a>w*.05)rows.push([y,a,b2]);}
+  if(!rows.length)throw new Error('Não encontrei o bolo na imagem.');
+  const bins=new Map();for(const [y,a,b2] of rows){const k=Math.round((b2-a)/(w*.01));bins.set(k,(bins.get(k)||0)+1);}
+  let bk=0,bc=-1;for(const [k,c] of bins)if(c>bc||(c===bc&&k>bk)){bk=k;bc=c;}
+  const sideRows=rows.filter(([y,a,b2])=>Math.abs((b2-a)/(w*.01)-bk)<=1.2);
+  // maior trecho contínuo dessas linhas
+  let best=[0,0],st=0;for(let k=1;k<=sideRows.length;k++){if(k===sideRows.length||sideRows[k][0]-sideRows[k-1][0]>3){if(k-st>best[1]-best[0])best=[st,k];st=k;}}
+  const sr=sideRows.slice(best[0],best[1]);
+  const med=arr=>{const t=[...arr].sort((a,b)=>a-b);return t[t.length>>1]};
+  const L=med(sr.map(q=>q[1])),R=med(sr.map(q=>q[2]));
   const cx=(L+R)/2,r=(R-L)/2;
-  // maior trecho contínuo de bolo nas bordas = altura da lateral
-  const run=x=>{let best=[0,-1],s=-1;for(let y=0;y<=h;y++){const on=y<h&&isBody(px(x,y));if(on&&s<0)s=y;if(!on&&s>=0){if(y-1-s>best[1]-best[0])best=[s,y-1];s=-1;}}return best};
-  const ex=Math.max(2,r*.03),s0=Math.sqrt(1-((r-ex)/r)**2);
-  const ra=run(L+ex),rb=run(R-ex);
-  const y0e=(ra[0]+rb[0])/2,y1e=(ra[1]+rb[1])/2;
+  let y0e=sr[0][0],y1e=sr[sr.length-1][0];
+  // estende a lateral enquanto uma das bordas continua sendo bolo (arte pode cobrir a outra borda)
+  { const t=Math.max(2,r*.015);let end=y1e;
+    for(const x of [L+t,R-t]){let y=y1e;if(!cakeLike(px(x,y)))continue;while(y+1<h&&cakeLike(px(x,y+1))&&dist(px(x,y+1),px(x,y))<14)y++;end=Math.max(end,y);}
+    y1e=end;}
   if(y1e-y0e<r*.1)throw new Error('Não consegui medir a lateral do bolo.');
-  // altura da elipse do topo: mediana de várias colunas (ignora palitos e topos na frente)
-  const light=p=>!isBg(p)&&Math.max(p[0],p[1],p[2])-Math.min(p[0],p[1],p[2])<28&&(p[0]+p[1]+p[2])/3>150;
-  const est=[];for(let nx=-.6;nx<=.61;nx+=.05){const x=cx+nx*r;let y=Math.round(y0e);while(y>0&&light(px(x,y-1)))y--;est.push((y0e-y)/(s0+Math.sqrt(1-nx*nx)));}
-  est.sort((a,b)=>a-b);const b=Math.max(0,Math.min(est[est.length>>1],r*.8));
-  const yTop=Math.round(y0e-b*s0),yBot=Math.round(y1e-b*s0);
-  let top=null;if(b>4){let s=[0,0,0],n=0;for(let x=cx-r*.5;x<cx+r*.5;x+=3){const p=px(x,yTop-b*.4);if(light(p)){s[0]+=p[0];s[1]+=p[1];s[2]+=p[2];n++}}if(n)top=s.map(v=>v/n);}
+  const ex=Math.max(2,r*.02),s0=Math.sqrt(1-((r-ex)/r)**2);
+  // topo de outra cor: em cada coluna, sobe pela lateral até a borda da frente e mede a faixa de cor do topo até a borda de trás
+  const cols=[];for(let nx=-.8;nx<=.81;nx+=.04){const x=cx+nx*r;let y=Math.round(y0e+(y1e-y0e)*.25);if(!cakeLike(px(x,y)))continue;
+    while(y>1&&cakeLike(px(x,y-1))&&dist(px(x,y-1),px(x,y))<12)y--;
+    let k=y-1;while(k>1&&y-k<10&&dist(px(x,k-1),px(x,k))>=6)k--;const yf=(y+k)/2,q=px(x,k-1);if(isBg(q))continue;
+    let yb=k-1;while(yb>0&&dist(px(x,yb-1),q)<30)yb--;
+    if(yf-yb>3)cols.push({nx,yf,yb,c:q});}
+  let topCol=null,b=-1,yTopM=null;
+  { let best=[];for(const c of cols){const m=cols.filter(o=>dist(o.c,c.c)<30);if(m.length>best.length)best=m;}
+    if(best.length>=8){ // borda da frente: yf = yTop + b*sqrt(1-nx²) (ajuste robusto)
+      const S=best.map(o=>Math.sqrt(1-o.nx*o.nx)),sl=[];
+      for(let i=0;i<best.length;i++)for(let j=i+1;j<best.length;j++)if(Math.abs(S[i]-S[j])>.05)sl.push((best[i].yf-best[j].yf)/(S[i]-S[j]));
+      const bb=sl.length?med(sl):-1,yt=med(best.map((o,i)=>o.yf-bb*S[i]));
+      const res=med(best.map((o,i)=>Math.abs(o.yf-yt-bb*S[i]))),back=best.filter((o,i)=>Math.abs(o.yb-(yt-bb*S[i]))<r*.04).length;
+      if(bb>r*.02&&res<r*.02&&back>=3){topCol=[0,1,2].map(k=>best.reduce((s,o)=>s+o.c[k],0)/best.length);b=bb;yTopM=yt;}}}
+  const topLike=p=>cakeLike(p)||(!!topCol&&!isBg(p)&&dist(p,topCol)<30);
+  if(b<0){const est=[];for(let nx=-.6;nx<=.61;nx+=.05){const x=cx+nx*r;let y=Math.round(y0e);while(y>0&&cakeLike(px(x,y-1)))y--;est.push((y0e-y)/(s0+Math.sqrt(1-nx*nx)));}
+    est.sort((a,b)=>a-b);b=est[est.length>>1];}
+  b=Math.max(0,Math.min(b,r*.8));
+  const yTop=Math.round(yTopM??(y0e-b*s0)),yBot=Math.round(y1e-b*s0);
+  const ell0=x=>{const nx=(x-cx)/r;return Math.abs(nx)>=1?-1:b*Math.sqrt(1-nx*nx)};
+  // cor de referência do bolo em cada coluna (lateral e topo), para aceitar sombra e degradê
+  const medC=list=>list.length?[0,1,2].map(k=>med(list.map(p=>p[k]))):null;
+  const refSide=new Array(w).fill(null),refTop=new Array(w).fill(null);
+  for(let x=Math.max(0,Math.floor(L));x<=Math.min(w-1,Math.ceil(R));x++){const e=ell0(x);if(e<0)continue;
+    const ls=[],lt=[];for(let y=Math.round(yTop+e);y<=yBot+e;y+=2){const p=px(x,y);if(cakeLike(p))ls.push(p)}
+    for(let y=Math.round(yTop-e);y<=yTop+e;y+=1){const p=px(x,y);if(topLike(p))lt.push(p)}
+    refSide[x]=medC(ls)||body;refTop[x]=medC(lt)||refSide[x];}
+  const top=b>4?medC(refTop.filter(Boolean).filter((_,k,a)=>k%3===0)):null;
   const tops=top&&dist(top,body)>10?[top]:[];
-  const board=mode(0,yBot,w,h,[body,...tops]);
+  const inCake0=(x,y)=>{const e=ell0(x);return e>=0&&y>=yTop-e&&y<=yBot+e};
+  const bd=new Map();for(let y=Math.round(y1e-b*.3);y<Math.min(h,y1e+b+r*.12);y+=1)for(let x=Math.round(L-r*.35);x<R+r*.35;x+=1){if(x>L-2&&x<R+2)continue;const p=px(x,y);if(isBg(p)||inCake0(x,y))continue;const k=(p[0]>>4)<<8|(p[1]>>4)<<4|p[2]>>4;const o=bd.get(k)||[0,0,0,0];o[0]++;o[1]+=p[0];o[2]+=p[1];o[3]+=p[2];bd.set(k,o);}
+  let bb=null;for(const o of bd.values())if(!bb||o[0]>bb[0])bb=o;const board=bb&&bb[0]>20?[bb[1]/bb[0],bb[2]/bb[0],bb[3]/bb[0]]:null;
   let BL=-1,BR=-1;
-  if(board)for(let y=yBot;y<h;y+=2)for(let x=0;x<w;x+=2){if(dist(px(x,y),board)<30){if(BL<0||x<BL)BL=x;if(x>BR)BR=x;}}
+  if(board)for(let y=Math.round(y1e);y<h;y+=2)for(let x=0;x<w;x+=2){if(dist(px(x,y),board)<30){if(BL<0||x<BL)BL=x;if(x>BR)BR=x;}}
   const boardRatio=BL>=0&&BR-BL>2*r*1.02?(BR-BL)/(2*r):0;
   const ell=x=>{const nx=(x-cx)/r;return Math.abs(nx)>=1?-1:b*Math.sqrt(1-nx*nx)};
   const inSide=(x,y)=>{const e=ell(x);return e>=0&&y>=yTop+e&&y<=yBot+e};
@@ -193,11 +232,13 @@ function analyze(img){
     let ref,a;
     if(inCake(x,y)){
       if(board&&boardRatio&&y>yBot&&dist(p,board)<30)continue;
-      ref=body;let dd=dist(p,body);for(const t of tops){const dt=dist(p,t);if(dt<dd){dd=dt;ref=t}}
-      a=(dd-22)/50;
+      const rs=refSide[x]||body,rt=refTop[x]||rs;const ds=dist(p,rs),dt=dist(p,rt);
+      const e=ell(x),onTop=y<yTop+e;ref=onTop&&dt<ds?rt:rs;let dd=Math.min(ds,onTop?dt:ds);
+      if(cakeLike(p))dd=Math.min(dd,dist(p,rs)*.6);
+      a=(dd-26)/50;
     }else{
       if(y>yTop)continue; // ao lado/abaixo do bolo = base e sombra
-      if(y>yTop-b*1.4&&Math.abs(x-cx)<r*1.05&&(dist(p,body)<35||tops.some(t=>dist(p,t)<30)))continue; // borda do topo do bolo
+      if(y>yTop-b*1.4&&Math.abs(x-cx)<r*1.05&&topLike(p))continue; // borda do topo do bolo
       ref=bg;a=(dist(p,bg)-18)/40;
     }
     a=Math.min(1,a);if(a<=0)continue;A8[i]=a;
@@ -222,12 +263,15 @@ function analyze(img){
       if(P.x0-gx<=Q.x1&&Q.x0-gx<=P.x1&&P.y0-gy<=Q.y1&&Q.y0-gy<=P.y1){gs[a]={x0:Math.min(P.x0,Q.x0),y0:Math.min(P.y0,Q.y0),x1:Math.max(P.x1,Q.x1),y1:Math.max(P.y1,Q.y1),ids:P.ids.concat(Q.ids)};gs.splice(k,1);ch=true;k--;}}}
     return gs.sort((p,q)=>(p.y0-q.y0)||(p.x0-q.x0));};
   comps.forEach((c,i)=>c.id=i);
-  const big=comps.filter(c=>c.n>=minN);
-  const sideC=big.filter(c=>c.side>c.n*.6),topC=big.filter(c=>c.side<=c.n*.6&&c.y0<yTop+b);
+  const thin=Math.max(5,r*.03);const big=comps.filter(c=>c.n>=minN&&c.y1-c.y0>=thin&&c.x1-c.x0>=Math.min(thin,4));
+  const below=c=>c.y1>yBot+ell((c.x0+c.x1)/2)+Math.max(3,r*.04)&&c.y0>yTop;
+  const frontC=big.filter(below);
+  const sideC=big.filter(c=>!below(c)&&c.side>c.n*.6),topC=big.filter(c=>!below(c)&&c.side<=c.n*.6&&c.y0<yTop+b);
   const sw=sideC.length?Math.max(...sideC.map(c=>c.x1))-Math.min(...sideC.map(c=>c.x0)):0;
   let sideG=groupUp(sideC,Math.max(3,sw*.06),Math.max(2,sw*.03));while(sideG.length>10)sideG=groupUp(sideG.flatMap(gq=>gq.ids.map(id=>comps[id])),sw*.2,sw*.1);
   const topG=groupUp(topC,Math.max(3,r*.035),Math.max(3,r*.05));
-  const gid=new Int32Array(comps.length).fill(-1);sideG.forEach((gq,k)=>gq.ids.forEach(id=>gid[id]=k));topG.forEach((gq,k)=>gq.ids.forEach(id=>gid[id]=100+k));
+  const frontG=groupUp(frontC,Math.max(3,r*.035),Math.max(3,r*.05));
+  const gid=new Int32Array(comps.length).fill(-1);sideG.forEach((gq,k)=>gq.ids.forEach(id=>gid[id]=k));topG.forEach((gq,k)=>gq.ids.forEach(id=>gid[id]=100+k));frontG.forEach((gq,k)=>gq.ids.forEach(id=>gid[id]=1000+k));
   // a qual grupo pertence um pixel (bordas suaves vão para o grupo mais perto)
   const owner=(x,y)=>{const i=y*w+x;if(lab[i]>=0)return gid[lab[i]];for(let rr=1;rr<=3;rr++)for(let dy=-rr;dy<=rr;dy++)for(let dx=-rr;dx<=rr;dx++){const nx=x+dx,ny=y+dy;if(nx<0||ny<0||nx>=w||ny>=h)continue;const q=lab[ny*w+nx];if(q>=0)return gid[q];}return -1};
   let gsum=[0,0,0],gn=0;
@@ -242,15 +286,16 @@ function analyze(img){
       if(al<=0)continue;const o=(v*TW+u)*4;
       id.data[o]=cr/al;id.data[o+1]=cgc/al;id.data[o+2]=cb/al;id.data[o+3]=Math.min(255,al*255);if(al>.8){gsum[0]+=cr/al;gsum[1]+=cgc/al;gsum[2]+=cb/al;gn++}}
     cg.putImageData(id,0,0);return c;});
-  const toppers=topG.map((gq,k)=>{const x0=Math.max(0,gq.x0-3),y0=Math.max(0,gq.y0-3),x1=Math.min(w-1,gq.x1+3),y1=Math.min(h-1,gq.y1+3),fw=x1-x0+1,fh=y1-y0+1;
+  const flatPiece=(gq,G,front)=>{const x0=Math.max(0,gq.x0-3),y0=Math.max(0,gq.y0-3),x1=Math.min(w-1,gq.x1+3),y1=Math.min(h-1,gq.y1+3),fw=x1-x0+1,fh=y1-y0+1;
     const c=document.createElement('canvas');c.width=fw;c.height=fh;const cg=c.getContext('2d'),id=cg.createImageData(fw,fh);let s=[0,0,0],n=0;
-    for(let y=0;y<fh;y++)for(let x=0;x<fw;x++){const i=(y0+y)*w+x0+x;if(!A8[i]||owner(x0+x,y0+y)!==100+k)continue;const o=(y*fw+x)*4;
+    for(let y=0;y<fh;y++)for(let x=0;x<fw;x++){const i=(y0+y)*w+x0+x;if(!A8[i]||owner(x0+x,y0+y)!==G)continue;const o=(y*fw+x)*4;
       id.data[o]=C[i*3];id.data[o+1]=C[i*3+1];id.data[o+2]=C[i*3+2];id.data[o+3]=A8[i]*255;if(A8[i]>.8){s[0]+=C[i*3];s[1]+=C[i*3+1];s[2]+=C[i*3+2];n++}}
     cg.putImageData(id,0,0);
-    return {c,cxp:(x0+x1)/2-cx,yt:yTop-y0,yb:yTop-y1,wp:fw,hp:fh,color:n?s.map(v=>v/n):null};});
+    return {c,front,cxp:(x0+x1)/2-cx,yt:yTop-y0,yb:yTop-y1,wp:fw,hp:fh,color:n?s.map(v=>v/n):null};};
+  const toppers=topG.map((gq,k)=>flatPiece(gq,100+k,false)).concat(frontG.map((gq,k)=>flatPiece(gq,1000+k,true)));
   const goldish=c=>{if(!c)return false;const cc=new THREE.Color(hex(c)),hs={};cc.getHSL(hs);return hs.h>0.08&&hs.h<0.17&&hs.s>0.35};
   const dc=gn?gsum.map(v=>v/gn):null;
-  return {body,board,boardRatio,hRatio:H/(2*r),r,sideParts,toppers,decoColor:dc,isGold:goldish(dc)||(!dc&&toppers.length&&toppers.every(t=>goldish(t.color)))};
+  return {body,topCol:topCol&&dist(topCol,body)>25?topCol:null,board,boardRatio,hRatio:H/(2*r),r,b,sideParts,toppers,decoColor:dc,isGold:goldish(dc)||(!dc&&toppers.length&&toppers.every(t=>goldish(t.color)))};
 }
 
 let A=null;
@@ -282,7 +327,9 @@ function build(keep){
   for(let i=1;i<=8;i++){const a=i/8*Math.PI/2;pts.push(new THREE.Vector2(R-rr+rr*Math.cos(a),H-rr+rr*Math.sin(a)))}
   pts.push(new THREE.Vector2(0,H));
   const cake=new THREE.Mesh(new THREE.LatheGeometry(pts,160),new THREE.MeshStandardMaterial({color:$('cBolo').value,roughness:.82}));
-  cake.position.y=BT;cake.castShadow=cake.receiveShadow=true;group.add(cake);step(cake,.85,.9,{y:H*2.2},back);
+  cake.position.y=BT;cake.castShadow=cake.receiveShadow=true;
+  if(A.topCol){const tp=new THREE.Mesh(new THREE.CircleGeometry(R-rr*.6,128),new THREE.MeshStandardMaterial({color:hex(A.topCol),roughness:.8}));tp.rotation.x=-Math.PI/2;tp.position.y=H+.02;tp.receiveShadow=true;cake.add(tp);}
+  group.add(cake);step(cake,.85,.9,{y:H*2.2},back);
   let t=2.0;
   const depth=(+$('cam').value||1)*.15,nSh=Math.max(1,Math.round(depth/.03));
   const artMat=(map,extra={})=>new THREE.MeshStandardMaterial({map,transparent:true,alphaTest:.35,roughness:metal?.32:.6,metalness:metal?.55:0,envMapIntensity:metal?2:1,side:THREE.FrontSide,polygonOffset:true,polygonOffsetFactor:-2,...extra});
@@ -305,11 +352,12 @@ function build(keep){
   // topos espetados: cada um no lugar e no tamanho da imagem
   let topY=BT+H;
   A.toppers.forEach((tp,i)=>{
-    const fw=tp.wp*k,fh=tp.hp*k,y=BT+H+(tp.yt+tp.yb)/2*k,x=tp.cxp*k,z=A.toppers.length>1?(i%2?-.6:.6)*0:0;
-    topY=Math.max(topY,BT+H+tp.yt*k);
+    const fw=tp.wp*k,fh=tp.hp*k,x=tp.cxp*k;let y,z,rotY=0;
+    if(tp.front){z=Math.sqrt(Math.max(0,R*R-x*x))+.5+depth;y=BT+fh/2;rotY=Math.atan2(x,z);}
+    else{const zz=A.b>3?Math.max(-.85,Math.min(.85,-tp.yb/A.b)):0;z=zz*Math.sqrt(Math.max(0,R*R-x*x))+i*.04;y=BT+H-.3+fh/2;topY=Math.max(topY,y+fh/2);}
     const gold=metal&&tp.color&&(()=>{const cc=new THREE.Color(hex(tp.color)),hs={};cc.getHSL(hs);return hs.h>0.08&&hs.h<0.17&&hs.s>0.35})();
     const backCol=gold?hex(tp.color):'#f3ede4',geo=new THREE.PlaneGeometry(fw,fh);
-    const gp=new THREE.Group();gp.position.set(x,y,z);
+    const gp=new THREE.Group();gp.position.set(x,y,z);gp.rotation.y=rotY;
     const solid=solidBack(tp.c,backCol),edge=solidBack(tp.c,darker(backCol)),front=tex(tp.c),bk=tex(solid);bk.wrapS=THREE.RepeatWrapping;bk.repeat.x=-1;
     const tm=(map,ex={})=>artMat(map,{metalness:gold?.55:0,roughness:gold?.32:.55,...ex});
     const f=new THREE.Mesh(geo,tm(front));f.position.z=depth/2;f.castShadow=true;gp.add(f);
