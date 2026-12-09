@@ -110,6 +110,12 @@ body:not(.client) #back{display:none}
     <label>Camadas da arte (relevo)<select id="cam"><option value="1">1 camada</option><option value="2" selected>2 camadas (dupla)</option><option value="3">3 camadas</option><option value="4">4 camadas</option></select></label>
     <label class="chk"><input id="metal" type="checkbox" checked>Arte com brilho metalizado</label>
     <label class="chk"><input id="spin" type="checkbox" checked>Girar sozinho</label>
+    <label class="chk"><input id="drag" type="checkbox">Ajustar topos (arrastar no 3D)</label>
+    <div id="dragBox" hidden>
+      <p class="note">Arraste um topo para mudar o lugar. Para frente ou para trás, toque no topo e use os botões.</p>
+      <div class="seg"><button id="dBack" type="button" class="ghost">Mais para trás</button><button id="dFront" type="button" class="ghost">Mais para frente</button></div>
+      <button id="dReset" type="button" class="ghost">Voltar os topos ao lugar da imagem</button>
+    </div>
     <div class="share" id="share">
       <h2>Enviar para o cliente</h2>
       <label id="keyRow">Senha do ateliê<input id="key" type="password" autocomplete="current-password"></label>
@@ -481,7 +487,7 @@ function placePieces(I,matches){
   }
   return {cover,side,flat};
 }
-let A=null;
+let A=null,moves={},topGroups=[],selT=-1;
 const tex=c=>{const t=new THREE.CanvasTexture(c);t.colorSpace=THREE.SRGBColorSpace;t.anisotropy=8;return t};
 function solidBack(c,color){const o=document.createElement('canvas');o.width=c.width;o.height=c.height;const g=o.getContext('2d');
   g.drawImage(c,0,0);g.globalCompositeOperation='source-in';g.fillStyle=color;g.fillRect(0,0,o.width,o.height);return o}
@@ -500,7 +506,7 @@ function play(){if(!anim)return;lastA=cam.aspect;build.framed=false;build(true);
 function build(keep){
   if(!A)return;
   group.traverse(o=>{o.geometry?.dispose();if(o.material){o.material.map?.dispose();o.material.dispose()}});group.clear();
-  anim={steps:[],end:0,playing:false,t:0};
+  anim={steps:[],end:0,playing:false,t:0};topGroups=[];
   const D=+$('dia').value||20,H=+$('alt').value||13,R=D/2,k=D/(2*A.r);
   const metal=$('metal').checked;
   const BR=R*(A.boardRatio||1.3),BT=0.6;
@@ -540,13 +546,14 @@ function build(keep){
   const zzs=A.toppers.map(tp=>{if(tp.front)return 0;const bb3=Math.max(3,A.b);if(tp.yb>bb3*1.15+3)return -.45;return A.b>3?Math.max(-.85,Math.min(.85,-tp.yb/A.b)):0;});
   for(let it=0;it<4;it++)for(const [f,bk] of (A.occ||[]))if(zzs[bk]>zzs[f]-.2)zzs[bk]=Math.max(-.9,zzs[f]-.2),zzs[f]=Math.max(zzs[f],zzs[bk]+.2);
   A.toppers.forEach((tp,i)=>{
-    const fw=tp.wp*k,fh=tp.hp*k,x=tp.cxp*k;let y,z,rotY=0,lift=0;
+    const fw=tp.wp*k,fh=tp.hp*k;let x=tp.cxp*k,y,z,rotY=0,lift=0;
     if(tp.front){z=Math.sqrt(Math.max(0,R*R-x*x))+.5+depth;y=BT+(tp.wall?Math.max(0,(A._.H+tp.yb)*k):0)+fh/2;rotY=tp.wall?0:Math.atan2(x,z);if(tp.wall)z=Math.sqrt(Math.max(0,R*R-x*x))*.5+depth;}
     else{const bb3=Math.max(3,A.b),fl=tp.yb>bb3*1.15+3;const zz=zzs[i];z=zz*Math.sqrt(Math.max(0,R*R-x*x))+i*.04;
       lift=fl?Math.max(0,(tp.yb+zz*bb3)*k):0;y=BT+H-.3+lift+fh/2;topY=Math.max(topY,y+fh/2);}
     const gold=metal&&tp.color&&(()=>{const cc=new THREE.Color(hex(tp.color)),hs={};cc.getHSL(hs);return hs.h>0.08&&hs.h<0.17&&hs.s>0.35})();
     const backCol=gold?hex(tp.color):'#f3ede4',geo=new THREE.PlaneGeometry(fw,fh);
-    const gp=new THREE.Group();gp.position.set(x,y,z);gp.rotation.y=rotY;
+    const mv=moves[i];if(mv){x+=mv[0];y+=mv[1];z+=mv[2];if(!tp.front)lift=Math.max(0,lift+mv[1]);}
+    const gp=new THREE.Group();gp.position.set(x,y,z);gp.rotation.y=rotY;gp.userData.ti=i;topGroups.push(gp);
     const solid=solidBack(tp.c,backCol),edge=solidBack(tp.c,darker(backCol)),front=tex(tp.c),bk=tex(solid);bk.wrapS=THREE.RepeatWrapping;bk.repeat.x=-1;
     const tm=(map,ex={})=>artMat(map,{metalness:gold?.55:0,roughness:gold?.32:.55,...ex});
     const f=new THREE.Mesh(geo,tm(front,vivid(front,!gold)));f.position.z=depth/2;f.castShadow=true;gp.add(f);
@@ -605,6 +612,7 @@ function load(src,saved,pcs){
       $('cBolo').value=hex(A.body);if(A.board&&A.boardRatio)$('cBase').value=hex(A.board);
       $('alt').value=(Math.round((+$('dia').value)*A.hRatio*2)/2).toString();
       $('metal').checked=A.isGold;
+      moves=saved&&saved.moves?saved.moves:{};selT=-1;
       if(saved){for(const k of ['dia','alt','cBolo','cBase','cam','name'])if(saved[k]!=null)$(k).value=saved[k];$('metal').checked=!!saved.metal;$('title').textContent=saved.name||'Seu bolo';document.querySelector('.cap p').textContent='Veja seu bolo sendo montado, com carinho';}
       describe(A);play();$('load')?.remove();resetLink();
     }catch(e){$('diag').textContent=e.message+' Tente uma imagem com o bolo de frente e fundo liso.';}},30)).catch(()=>{$('diag').textContent='Não consegui abrir a imagem.';});
@@ -625,6 +633,26 @@ const drop=$('drop');
 drop.addEventListener('drop',e=>{e.preventDefault();const f=e.dataTransfer.files[0];if(f){const fr=new FileReader();fr.onload=()=>load(fr.result);fr.readAsDataURL(f);}});
 drop.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();$('file').click()}});
 for(const id of ['dia','alt','cBolo','cBase','metal','cam'])$(id).addEventListener('input',build);
+// ajustar topos: arrastar no 3D (só no painel do ateliê)
+{ const rc=new THREE.Raycaster(),ndc=new THREE.Vector2(),plane=new THREE.Plane(),hit=new THREE.Vector3(),last=new THREE.Vector3();let drag=null;
+  const setNdc=e=>{const b=renderer.domElement.getBoundingClientRect();ndc.set((e.clientX-b.left)/b.width*2-1,-(e.clientY-b.top)/b.height*2+1);rc.setFromCamera(ndc,cam);};
+  const on=()=>$('drag').checked;
+  const stopAnim=()=>{if(anim&&anim.playing){anim.playing=false;build();}ctl.autoRotate=false;};
+  $('drag').addEventListener('change',()=>{$('dragBox').hidden=!on();renderer.domElement.style.cursor=on()?'grab':'';if(on()){$('spin').checked=false;stopAnim();}else ctl.autoRotate=$('spin').checked;});
+  stage.addEventListener('pointerdown',e=>{if(!on()||!topGroups.length)return;setNdc(e);const hs=rc.intersectObjects(topGroups,true);if(!hs.length)return;
+    let o=hs[0].object;while(o&&o.userData.ti===undefined)o=o.parent;if(!o)return;
+    stopAnim();ctl.enabled=false;selT=o.userData.ti;const n=new THREE.Vector3();cam.getWorldDirection(n);n.y=0;n.normalize();
+    plane.setFromNormalAndCoplanarPoint(n,hs[0].point);last.copy(hs[0].point);drag={o};renderer.domElement.style.cursor='grabbing';
+    try{stage.setPointerCapture(e.pointerId)}catch(_){}e.preventDefault();e.stopPropagation();},true);
+  stage.addEventListener('pointermove',e=>{if(!drag)return;setNdc(e);if(!rc.ray.intersectPlane(plane,hit))return;const d=hit.clone().sub(last);last.copy(hit);
+    drag.o.position.add(d);const m=moves[selT]||(moves[selT]=[0,0,0]);m[0]+=d.x;m[1]+=d.y;m[2]+=d.z;},true);
+  const end=()=>{if(!drag)return;drag=null;ctl.enabled=true;renderer.domElement.style.cursor='grab';build();resetLink();};
+  stage.addEventListener('pointerup',end,true);stage.addEventListener('pointercancel',end,true);
+  const nudge=s2=>{if(selT<0){$('shareMsg').textContent='Toque primeiro no topo que quer mover.';return;}const n=new THREE.Vector3();cam.getWorldDirection(n);n.y=0;n.normalize();
+    const m=moves[selT]||(moves[selT]=[0,0,0]);m[0]-=n.x*s2;m[2]-=n.z*s2;build();resetLink();};
+  $('dFront').addEventListener('click',()=>nudge(1));$('dBack').addEventListener('click',()=>nudge(-1));
+  $('dReset').addEventListener('click',()=>{moves={};selT=-1;build();resetLink();});
+}
 $('dia').addEventListener('change',()=>{if(A)$('alt').value=(Math.round((+$('dia').value)*A.hRatio*2)/2).toString();build.framed=false;build()});
 $('spin').addEventListener('change',e=>ctl.autoRotate=e.target.checked);
 $('name').addEventListener('input',e=>$('title').textContent=e.target.value);
@@ -653,7 +681,7 @@ $('gen').addEventListener('click',async()=>{
   if(!lastSrc)return;const key=$('key').value.trim();if(!key){$('keyRow').hidden=false;$('shareMsg').textContent='Digite a senha do ateliê.';return;}
   $('gen').disabled=true;$('shareMsg').textContent='Gerando link…';
   try{const {img,pcs}=await packImages();
-    const body={key,img,pcs,p:{dia:$('dia').value,alt:$('alt').value,cBolo:$('cBolo').value,cBase:$('cBase').value,cam:$('cam').value,metal:$('metal').checked,name:$('name').value}};
+    const body={key,img,pcs,p:{dia:$('dia').value,alt:$('alt').value,cBolo:$('cBolo').value,cBase:$('cBase').value,cam:$('cam').value,metal:$('metal').checked,name:$('name').value,moves}};
     const r=await fetch('/api/bolo',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(body)});
     const j=await r.json().catch(()=>({}));
     if(r.status===401){try{localStorage.removeItem('bolo3dKey')}catch{};$('keyRow').hidden=false;throw new Error('Senha do ateliê incorreta.');}
