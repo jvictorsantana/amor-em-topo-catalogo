@@ -207,13 +207,19 @@ function analyze(img,cover){
       const S=best.map(o=>Math.sqrt(1-o.nx*o.nx)),sl=[];
       for(let i=0;i<best.length;i++)for(let j=i+1;j<best.length;j++)if(Math.abs(S[i]-S[j])>.05)sl.push((best[i].yf-best[j].yf)/(S[i]-S[j]));
       const bb=sl.length?med(sl):-1,yt=med(best.map((o,i)=>o.yf-bb*S[i]));
-      const res=med(best.map((o,i)=>Math.abs(o.yf-yt-bb*S[i]))),back=best.filter((o,i)=>Math.abs(o.yb-(yt-bb*S[i]))<r*.04).length;
-      if(bb>r*.02&&res<r*.02&&back>=3){topCol=[0,1,2].map(k=>best.reduce((s,o)=>s+o.c[k],0)/best.length);b=bb;yTopM=yt;}}}
+      const res=med(best.map((o,i)=>Math.abs(o.yf-yt-bb*S[i]))),back=best.filter((o,i)=>o.yb<yt-bb*S[i]*.5).length;
+      if(bb>r*.02&&res<r*.02&&back>=2){topCol=[0,1,2].map(k=>best.reduce((s,o)=>s+o.c[k],0)/best.length);b=bb;yTopM=yt;}}}
   const topLike=p=>cakeLike(p)||(!!topCol&&!isBg(p)&&dist(p,topCol)<30);
   if(b<0){const est=[];for(let nx=-.6;nx<=.61;nx+=.05){const x=cx+nx*r;let y=Math.round(y0e);while(y>0&&cakeLike(px(x,y-1)))y--;est.push((y0e-y)/(s0+Math.sqrt(1-nx*nx)));}
     est.sort((a,b)=>a-b);b=est[est.length>>1];}
   b=Math.max(0,Math.min(b,r*.8));
-  const yTop=Math.round(yTopM??(y0e-b*s0)),yBot=Math.round(y1e-b*s0);
+  const yTop=Math.round(yTopM??(y0e-b*s0));let yBot=Math.round(y1e-b*s0);
+  // borda de baixo pelas colunas livres (quando a arte cobre os cantos de baixo)
+  { const eb=[];const sat=p=>{const a=Math.max(p[0],p[1],p[2]),c=Math.min(p[0],p[1],p[2]);return a?(a-c)/a:0};
+    for(let nx=-.9;nx<=.91;nx+=.03){const x=cx+nx*r,e=b*Math.sqrt(1-nx*nx);let run=0;
+      for(let y=Math.round(yBot+e-r*.1);y<Math.min(h-5,yBot+e+r*.8);y++){if(cakeLike(px(x,y))){run++;continue;}
+        const q=px(x,y+4);if(run>=3&&!cakeLike(q)&&sat(q)<.38&&(q[0]+q[1]+q[2])<700){eb.push(y-e);break;}run=0;}}
+    if(eb.length>=4){const m=med(eb);if(m>yBot+2)yBot=Math.round(m);}}
   const ell0=x=>{const nx=(x-cx)/r;return Math.abs(nx)>=1?-1:b*Math.sqrt(1-nx*nx)};
   // cor de referência do bolo em cada coluna (lateral e topo), para aceitar sombra e degradê
   const medC=list=>list.length?[0,1,2].map(k=>med(list.map(p=>p[k]))):null;
@@ -245,9 +251,13 @@ function analyze(img,cover){
       if(cakeLike(p))dd=Math.min(dd,dist(p,rs)*.6);
       a=(dd-26)/50;
     }else{
-      if(y>yTop)continue; // ao lado/abaixo do bolo = base e sombra
+      if(y>yTop){ // ao lado/abaixo do bolo: base e sombra ficam de fora, peças apoiadas na base continuam
+        if(!board||cakeLike(p))continue;const sp=p[0]+p[1]+p[2]+1,bsum=board[0]+board[1]+board[2],fb=bsum/sp,rb=sp/bsum;
+        if(rb>.35&&rb<1.2&&dist([p[0]*fb,p[1]*fb,p[2]*fb],board)<30)continue;const gs=bg[0]+bg[1]+bg[2],fg=gs/sp;if(dist([p[0]*fg,p[1]*fg,p[2]*fg],bg)<30)continue;
+        ref=dist(p,board)<dist(p,bg)?board:bg;a=(dist(p,ref)-30)/40;
+      }else{
       if(y>yTop-b*1.4&&Math.abs(x-cx)<r*1.05&&topLike(p))continue; // borda do topo do bolo
-      ref=bg;a=(dist(p,bg)-18)/40;
+      ref=bg;a=(dist(p,bg)-18)/40;}
     }
     a=Math.min(1,a);if(a<=0)continue;A8[i]=a;
     for(let k=0;k<3;k++)C[i*3+k]=ref[k]+(p[k]-ref[k])/a;
@@ -321,7 +331,7 @@ function extractPieces(img){
     if(transp)a=p[3]/255;else{a=Math.min(1,(dist(p,bg)-18)/40);if(p[3]<40)a=0;}
     if(a<=0)continue;al[i]=a;for(let k=0;k<3;k++)col[i*3+k]=transp?p[k]:bg[k]+(p[k]-bg[k])/a;}
   // grupos: pixels próximos (letras de uma mesma palavra) viram uma peça só
-  const gap=Math.max(2,Math.round(mx*sc*.012)),cw=Math.ceil(w/gap),ch=Math.ceil(h/gap),cell=new Uint8Array(cw*ch);
+  const gap=Math.max(2,Math.round(mx*sc*.005)),cw=Math.ceil(w/gap),ch=Math.ceil(h/gap),cell=new Uint8Array(cw*ch);
   for(let y=0;y<h;y++)for(let x=0;x<w;x++)if(al[y*w+x]>.5)cell[((y/gap)|0)*cw+((x/gap)|0)]=1;
   const lab=new Int32Array(cw*ch).fill(-1),boxes=[];
   for(let i=0;i<cw*ch;i++){if(!cell[i]||lab[i]>=0)continue;const id=boxes.length,bx={x0:1e9,y0:1e9,x1:-1,y1:-1,n:0},st=[i];lab[i]=id;
@@ -344,7 +354,14 @@ function extractPieces(img){
     // grade pequena para comparar (cor e transparência)
     const G=40,grid=[];for(let v=0;v<G;v++)for(let u=0;u<G;u++){const x=Math.min(tw-1,Math.floor((u+.5)/G*tw)),y=Math.min(th-1,Math.floor((v+.5)/G*th)),o=(y*tw+x)*4;grid.push([dd[o],dd[o+1],dd[o+2],dd[o+3]/255]);}
     const pts=[];for(let k=0;k<grid.length;k++)if(grid[k][3]>.7)pts.push({u:((k%G)+.5)/G,v:(((k/G)|0)+.5)/G,c:grid[k]});
-    out.push({c:c2,data:dd,pw:tw,ph:th,G,grid,pts,ox:x0+ax0,oy:y0+ay0,color:n?s.map(v=>v/n):null});});
+    // versão média de cada célula (para a busca grossa: listras finas viram a cor média)
+    const gridA=[];for(let v=0;v<G;v++)for(let u=0;u<G;u++){const xa=Math.floor(u/G*tw),xb=Math.max(xa+1,Math.floor((u+1)/G*tw)),ya=Math.floor(v/G*th),yb=Math.max(ya+1,Math.floor((v+1)/G*th));let s0=0,s1=0,s2=0,sa=0,n=0;
+      for(let y=ya;y<yb&&y<th;y++)for(let x=xa;x<xb&&x<tw;x++){const o=(y*tw+x)*4,a=dd[o+3]/255;n++;sa+=a;if(a>.5){s0+=dd[o];s1+=dd[o+1];s2+=dd[o+2];}}
+      const cnt=(()=>{let c=0;for(let y=ya;y<yb&&y<th;y++)for(let x=xa;x<xb&&x<tw;x++)if(dd[(y*tw+x)*4+3]>127)c++;return c})();
+      gridA.push(cnt?[s0/cnt,s1/cnt,s2/cnt,sa/n]:[0,0,0,sa/Math.max(1,n)]);}
+    const ptsC=[];for(let k=0;k<gridA.length;k++)if(gridA[k][3]>.7)ptsC.push({u:((k%G)+.5)/G,v:(((k/G)|0)+.5)/G,c:gridA[k]});
+    for(const L of [pts,ptsC])for(let k=L.length-1,sd=7;k>0;k--){sd=(sd*16807)%2147483647;const j=sd%(k+1);[L[k],L[j]]=[L[j],L[k]];}
+    out.push({c:c2,data:dd,pw:tw,ph:th,G,grid,gridA,pts,ptsC,ox:x0+ax0,oy:y0+ay0,color:n?s.map(v=>v/n):null});});
   out.sort((a,b)=>(a.oy-b.oy)||(a.ox-b.ox));out.forEach((p,k)=>p.num=k+1);
   return out;
 }
@@ -353,31 +370,42 @@ function matchPieces(I,pieces){
   const sA=new Float32Array(SW*SH),sC=new Uint8ClampedArray(SW*SH*3),taken=new Uint8Array(w*h);
   const near=(c,i)=>Math.hypot(c[0]-C[i*3],c[1]-C[i*3+1],c[2]-C[i*3+2])<55;
   const res=[];
-  const order=[...pieces].sort((a,b)=>b.pw*b.ph-a.pw*a.ph);
-  for(const pc of order){
-    for(let y=0;y<SH;y++)for(let x=0;x<SW;x++){const i=Math.round(y*f)*w+Math.round(x*f);const k=y*SW+x;sA[k]=taken[i]?0:A8[i];sC[k*3]=C[i*3];sC[k*3+1]=C[i*3+1];sC[k*3+2]=C[i*3+2];}
-    const pts=pc.pts.length>90?pc.pts.filter((_,k)=>k%Math.ceil(pc.pts.length/90)===0):pc.pts;if(pts.length<6){res.push({pc,ok:false});continue;}
-    const G=pc.G,asp=pc.ph/pc.pw;
-    const score=(x,y,tw,th,A,Cc,W,H,P,RG=12)=>{let m=0;for(const q of P){const sx=Math.floor(x+q.u*tw),sy=Math.floor(y+q.v*th);if(sx<0||sy<0||sx>=W||sy>=H)continue;const k=sy*W+sx;
-        if(A[k]>.3&&Math.hypot(q.c[0]-Cc[k*3],q.c[1]-Cc[k*3+1],q.c[2]-Cc[k*3+2])<55)m++;}
-      let art=0,ex=0;for(let v=0;v<RG;v++)for(let u=0;u<RG;u++){const sx=Math.floor(x+(u+.5)/RG*tw),sy=Math.floor(y+(v+.5)/RG*th);if(sx<0||sy<0||sx>=W||sy>=H)continue;const k=sy*W+sx;if(A[k]<=.3)continue;art++;
-        const t=pc.grid[Math.floor((v+.5)/RG*G)*G+Math.floor((u+.5)/RG*G)];if(t[3]>.4&&Math.hypot(t[0]-Cc[k*3],t[1]-Cc[k*3+1],t[2]-Cc[k*3+2])<60)ex++;}
-      return m/P.length*.75+(art?ex/art:0)*.25;};
-    let best={s:-1};
-    for(let tw=Math.max(6,SW*.04);tw<=SW;tw*=1.08){const th=tw*asp;if(th>SH)break;
+  const fillSmall=()=>{for(let y=0;y<SH;y++)for(let x=0;x<SW;x++){const k=y*SW+x;let n=0,na=0,nt=0,sa=0,c0=0,c1=0,c2=0;
+    for(let yy=Math.floor(y*f);yy<Math.min(h,Math.floor((y+1)*f));yy++)for(let xx=Math.floor(x*f);xx<Math.min(w,Math.floor((x+1)*f));xx++){const i=yy*w+xx;n++;if(taken[i]){nt++;continue;}sa+=A8[i];if(A8[i]>.3){na++;c0+=C[i*3];c1+=C[i*3+1];c2+=C[i*3+2];}}
+    if(nt>n/2){sA[k]=-1;continue;}sA[k]=sa/Math.max(1,n-nt);if(na){sC[k*3]=c0/na;sC[k*3+1]=c1/na;sC[k*3+2]=c2/na;}}};
+  // pontuação: peças já encaixadas na frente não contam contra (podem esconder parte desta)
+  const mkScore=(pc,grid)=>(x,y,tw,th,A,Cc,W,H,P,RG=12)=>{const G=pc.G;let m=0,n=0;for(const q of P){const sx=Math.floor(x+q.u*tw),sy=Math.floor(y+q.v*th);if(sx<0||sy<0||sx>=W||sy>=H)continue;const k=sy*W+sx;if(A[k]<0)continue;
+        if(++n===30&&m<4)return 0;if(A[k]>.3&&Math.hypot(q.c[0]-Cc[k*3],q.c[1]-Cc[k*3+1],q.c[2]-Cc[k*3+2])<55)m++;}
+      if(n<P.length*.3)return 0;
+      let art=0,ex=0,emp=0,clr=0;for(let v=0;v<RG;v++)for(let u=0;u<RG;u++){const sx=Math.floor(x+(u+.5)/RG*tw),sy=Math.floor(y+(v+.5)/RG*th);if(sx<0||sy<0||sx>=W||sy>=H)continue;const k=sy*W+sx;if(A[k]<0)continue;
+        const t=grid[Math.floor((v+.5)/RG*G)*G+Math.floor((u+.5)/RG*G)];
+        if(t[3]<.1){emp++;if(A[k]<=.3)clr++;continue;}
+        if(A[k]<=.3)continue;art++;if(t[3]>.4&&Math.hypot(t[0]-Cc[k*3],t[1]-Cc[k*3+1],t[2]-Cc[k*3+2])<60)ex++;}
+      return m/n*.6+(art?ex/art:0)*.2+(emp?clr/emp:.5)*.2;};
+  const coarse=pc=>{const pts=pc.ptsC.length>90?pc.ptsC.filter((_,k)=>k%Math.ceil(pc.ptsC.length/90)===0):pc.ptsC;if(pts.length<6)return {s:-1};
+    const asp=pc.ph/pc.pw,score=mkScore(pc,pc.gridA);let best={s:-1};
+    for(const ar of [.84,1,1.19])for(let tw=Math.max(6,SW*.04);tw<=SW;tw*=1.08){const th=tw*asp*ar;if(th>SH)break;
       for(let y=0;y+th<=SH;y+=2)for(let x=0;x+tw<=SW;x+=2){const s=score(x,y,tw,th,sA,sC,SW,SH,pts,8);if(s>best.s)best={s,x,y,tw,th};}}
-    if(best.s<.35){res.push({pc,ok:false});continue;}
+    return best;};
+  // primeiro as peças que aparecem mais inteiras; as escondidas atrás vêm depois
+  fillSmall();const first=new Map(pieces.map(pc=>[pc,coarse(pc)]));
+  const order=[...pieces].sort((a,b)=>first.get(b).s-first.get(a).s);let dirty=false;
+  for(const pc of order){
+    let best=first.get(pc);if(dirty){fillSmall();best=coarse(pc);}
+    const score=mkScore(pc,pc.grid);
+    if(best.s<.4){res.push({pc,ok:false});continue;}
     // refinamento na resolução cheia
     const P2=pc.pts.length>400?pc.pts.filter((_,k)=>k%Math.ceil(pc.pts.length/400)===0):pc.pts;
-    const fA=new Float32Array(w*h);for(let i=0;i<w*h;i++)fA[i]=taken[i]?0:A8[i];
-    let fb={s:-1};const bx=best.x*f,by=best.y*f,btw=best.tw*f;
-    for(let sc=.9;sc<=1.101;sc+=.02){const tw=btw*sc,th=tw*asp;
+    const fA=new Float32Array(w*h);for(let i=0;i<w*h;i++)fA[i]=taken[i]?-1:A8[i];
+    let fb={s:-1};const bx=best.x*f,by=best.y*f,btw=best.tw*f,bar=best.th/best.tw;
+    for(const ar of [.92,.96,1,1.04,1.08])for(let sc=.9;sc<=1.101;sc+=.02){const tw=btw*sc,th=tw*bar*ar;
       for(let y=Math.round(by-3*f);y<=by+3*f;y+=Math.max(1,Math.round(f/3)))for(let x=Math.round(bx-3*f);x<=bx+3*f;x+=Math.max(1,Math.round(f/3))){const s=score(x,y,tw,th,fA,C,w,h,P2);if(s>fb.s)fb={s,x,y,tw,th};}}
+    if(fb.s<.4){res.push({pc,ok:false});continue;}
     // marca como usado o que esta peça explica
     for(let y=Math.max(0,Math.floor(fb.y));y<Math.min(h,fb.y+fb.th);y++)for(let x=Math.max(0,Math.floor(fb.x));x<Math.min(w,fb.x+fb.tw);x++){
       const u=Math.min(pc.pw-1,Math.floor((x-fb.x)/fb.tw*pc.pw)),v=Math.min(pc.ph-1,Math.floor((y-fb.y)/fb.th*pc.ph)),o=(v*pc.pw+u)*4;
       if(pc.data[o+3]>100&&near([pc.data[o],pc.data[o+1],pc.data[o+2]],y*w+x))taken[y*w+x]=1;}
-    res.push({pc,ok:true,s:fb.s,x0:fb.x,y0:fb.y,x1:fb.x+fb.tw,y1:fb.y+fb.th});}
+    dirty=true;res.push({pc,ok:true,s:fb.s,x0:fb.x,y0:fb.y,x1:fb.x+fb.tw,y1:fb.y+fb.th});}
   return res;
 }
 function placePieces(I,matches){
