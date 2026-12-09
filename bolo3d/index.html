@@ -110,7 +110,7 @@ body:not(.client) #back{display:none}
     <label>Camadas da arte (relevo)<select id="cam"><option value="1">1 camada</option><option value="2" selected>2 camadas (dupla)</option><option value="3">3 camadas</option><option value="4">4 camadas</option></select></label>
     <label class="chk"><input id="metal" type="checkbox" checked>Arte com brilho metalizado</label>
     <label class="chk"><input id="spin" type="checkbox" checked>Girar sozinho</label>
-    <button id="vid" type="button" class="ghost">Baixar vídeo do bolo girando</button>
+    <button id="vid" type="button" class="ghost">Baixar vídeo do bolo girando (montagem + volta)</button>
     <p class="note" id="vidMsg"></p>
     <label class="chk"><input id="drag" type="checkbox">Ajustar topos (arrastar no 3D)</label>
     <div id="dragBox" hidden>
@@ -676,6 +676,10 @@ $('vid').addEventListener('click',async()=>{
   if(!useWC&&!mime){msg.textContent='Este navegador não grava vídeo. Tente pelo Chrome ou Edge.';return;}
   if(anim&&anim.playing){anim.playing=false;build();}
   btn.disabled=true;msg.textContent='Preparando o vídeo…';
+  const ov=document.createElement('div');ov.style.cssText='position:absolute;inset:0;z-index:5;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;background:linear-gradient(#fff7f8,#f3d3db);color:#a8264f;font:600 18px system-ui,sans-serif;text-align:center;padding:20px';
+  ov.innerHTML='<div>Gerando o vídeo do bolo…</div><div style="width:min(320px,80%);height:10px;border-radius:6px;background:#f0c4d0;overflow:hidden"><div id="ovBar" style="height:100%;width:0;background:#a8264f;transition:width .2s"></div></div><div id="ovPct" style="font-weight:400;font-size:15px">0%</div>';
+  if(getComputedStyle(stage).position==='static')stage.style.position='relative';stage.appendChild(ov);
+  const prog=p=>{const q=Math.round(p*100);msg.textContent='Gerando o vídeo… '+q+'%';const b=ov.querySelector('#ovBar');if(b)b.style.width=q+'%';const t=ov.querySelector('#ovPct');if(t)t.textContent=q+'%';};
   const out=document.createElement('canvas');out.width=out.height=S;const g=out.getContext('2d');g.imageSmoothingQuality='high';
   const spin0=$('spin').checked,pr0=renderer.getPixelRatio();ctl.autoRotate=false;
   // renderiza em 2160 e reduz para 1080: bordas mais lisas e arte mais nítida
@@ -700,16 +704,16 @@ $('vid').addEventListener('click',async()=>{
       const enc=new VideoEncoder({output:(c,m)=>muxer.addVideoChunk(c,m),error:e=>{err=e}});enc.configure(cfg);
       for(let i=0;i<TOT;i++){draw(i);const fr=new VideoFrame(out,{timestamp:Math.round(i*1e6/FPS),duration:Math.round(1e6/FPS)});enc.encode(fr,{keyFrame:i%FPS===0});fr.close();
         if(err)throw err;while(enc.encodeQueueSize>6)await new Promise(r=>setTimeout(r,5));
-        if(i%10===0){msg.textContent='Gravando o vídeo… '+Math.round(i/TOT*100)+'%';await new Promise(r=>requestAnimationFrame(r));}}
+        if(i%10===0){prog(i/TOT);await new Promise(r=>requestAnimationFrame(r));}}
       await enc.flush();muxer.finalize();blob=new Blob([muxer.target.buffer],{type:'video/mp4'});
     }else{
       const strm=out.captureStream(0),trk=strm.getVideoTracks()[0],rec=new MediaRecorder(strm,{mimeType:mime,videoBitsPerSecond:12e6}),chunks=[];rec.ondataavailable=e=>{if(e.data.size)chunks.push(e.data)};
       const done=new Promise(r=>rec.onstop=r);rec.start(250);
-      for(let i=0;i<TOT;i++){draw(i);trk.requestFrame&&trk.requestFrame();await new Promise(r=>setTimeout(r,1000/FPS));if(i%10===0)msg.textContent='Gravando o vídeo… '+Math.round(i/TOT*100)+'%';}
+      for(let i=0;i<TOT;i++){draw(i);trk.requestFrame&&trk.requestFrame();await new Promise(r=>setTimeout(r,1000/FPS));if(i%10===0)prog(i/TOT);}
       rec.stop();await done;ext=mime.includes('mp4')?'mp4':'webm';blob=new Blob(chunks,{type:mime.split(';')[0]});
     }
   }catch(e){err=e;}
-  recHook=null;recBusy=false;group.rotation.y=rot0;applyAnim(1e9);anim.playing=false;renderer.setPixelRatio(pr0);
+  ov.remove();recHook=null;recBusy=false;group.rotation.y=rot0;applyAnim(1e9);anim.playing=false;renderer.setPixelRatio(pr0);
   const w=stage.clientWidth,h=stage.clientHeight;renderer.setSize(w,h,false);cam.aspect=w/h;cam.updateProjectionMatrix();build.framed=false;build();ctl.autoRotate=spin0;btn.disabled=false;
   if(!blob){msg.textContent='Não consegui gravar o vídeo neste navegador. Tente pelo Chrome ou Edge.';return;}
   const fname='bolo-3d-'+name.toLowerCase().normalize('NFD').replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'')+'.'+ext;
