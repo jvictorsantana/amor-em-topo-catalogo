@@ -13,15 +13,17 @@ export default async function handler(req, res) {
   res.setHeader('cache-control', 'no-store');
   try {
     if (req.method === 'POST') {
-      const { key, img, p } = req.body || {};
+      const { key, img, pcs, p } = req.body || {};
       if (!ok(key)) return res.status(401).json({ error: 'Senha do ateliê incorreta.' });
       if (typeof img !== 'string' || !img.startsWith('data:image/') || img.length > 4_000_000)
         return res.status(400).json({ error: 'Imagem inválida ou grande demais.' });
+      if (pcs != null && (typeof pcs !== 'string' || !pcs.startsWith('data:image/') || img.length + pcs.length > 4_300_000))
+        return res.status(400).json({ error: 'Imagem dos topos inválida ou grande demais.' });
       const id = crypto.randomBytes(9).toString('base64url');
       const clean = {};
       for (const k of ['dia', 'alt', 'cBolo', 'cBase', 'cam', 'name']) if (p && p[k] != null) clean[k] = String(p[k]).slice(0, 80);
       clean.metal = !!(p && p.metal);
-      await put(`bolos/${id}.json`, JSON.stringify({ img, p: clean, at: Date.now() }), {
+      await put(`bolos/${id}.json`, JSON.stringify({ img, ...(pcs ? { pcs } : {}), p: clean, at: Date.now() }), {
         access: 'public', addRandomSuffix: false, contentType: 'application/json',
       });
       return res.status(200).json({ id });
