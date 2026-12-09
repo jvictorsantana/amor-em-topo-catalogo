@@ -119,11 +119,11 @@ a.want{align-self:flex-start;margin-top:12px}
 .card .bd{padding:18px 20px 20px;display:flex;flex-direction:column;gap:8px;flex:1}
 .top{display:flex;justify-content:space-between;align-items:flex-start;gap:10px}
 .price{background:light-dark(#fde3ea,#4a2330);color:var(--roseInk);border-radius:14px;padding:6px 12px;font:600 20px "Playfair Display",serif;white-space:nowrap}
-.price small{display:block;font:500 11px Poppins;color:var(--soft)}
+.price small{display:block;font:500 11px Inter,sans-serif;color:var(--soft)}
 .tag{font-size:12px;font-weight:600;color:var(--roseInk)}
 .lbl{font-size:12px;font-weight:600;color:var(--soft);margin-top:6px}
 .card ul{margin:0;padding-left:18px}
-.card button{margin-top:auto;align-self:flex-start;background:var(--plum);color:#fff;border:0;border-radius:24px;min-height:44px;padding:8px 18px;font:500 14px Poppins;cursor:pointer}
+.card button{margin-top:auto;align-self:flex-start;background:var(--plum);color:#fff;border:0;border-radius:24px;min-height:44px;padding:8px 18px;font:500 14px Inter,sans-serif;cursor:pointer}
 .save{font-size:13px;color:var(--soft)}
 .best{outline:2px solid var(--rose)}
 /* lista de preços */
@@ -324,6 +324,37 @@ body.natal .convite{margin-top:40px;padding-top:96px}
 body.natal .convite::before{top:-66px;width:156px;height:140px;background-image:url(img/natal_laco_azevinho.svg)}
 body.natal .hero figure.slider::before{top:-46px;right:6px;width:112px;height:100px;background-image:url(img/natal_laco_cetim.svg);rotate:10deg}
 @media(max-width:600px){body.natal .convite::before{top:-56px;width:128px;height:115px}}
+/* letras maiores no computador e tablet (celular, até 700px, fica como estava) */
+@media(min-width:701px){
+body{font-size:18px}.lead{font-size:19px}h3{font-size:24px}
+.kick{font-size:15.5px}body.natal .kick{font-size:14.5px}
+.bar{max-width:1400px;padding-inline:max(2.5vw,16px)}
+nav a{font-size:16px;padding:8px 11px}
+.logo b{width:48px;height:48px}.logo b svg{width:34px;height:34px}
+.logo .nm{font-size:21px}.logo .nm i{font-size:25px}.logo .ds{font-size:10.5px}
+.btn{font-size:17px;min-height:50px;padding:12px 24px}
+.chip{font-size:16px}.feat small{font-size:15px}
+.hero figcaption,.slide figcaption{font-size:16px}
+.step span{width:62px;height:62px;font-size:25px}.note{font-size:17px}
+.gift .de b{font-size:24px}
+.ph b{font-size:19px}.sz{font-size:14.5px}.new,.pnat{font-size:13.5px}
+.tag,.lbl{font-size:14px}.save{font-size:15px}
+.ptab td small,.imgrid td small{font-size:14px}
+.card button{font-size:16px;min-height:48px;padding:10px 20px}
+.price{font-size:22px}.price small{font-size:12.5px}
+body.natal .card .price{width:116px;height:116px;font-size:21px}body.natal .card .price small{font-size:11.5px}
+.pi small{font-size:15px}.pi .v{font-size:22px}
+.xmas{font-size:16px}.xmas span{font-size:14px}
+.natbox{font-size:17px}body.natal .natbox .cd{font-size:15px}
+.gift h3{font-size:21px}.gift p{font-size:15.5px}.gift .de small{font-size:14px}.gift .rib{font-size:14px}.gift .go{font-size:15px}.gnote{font-size:16px}
+.cat{font-size:16px;width:108px}.cat span{width:92px;height:92px}
+.fine{font-size:15px}
+}
+/* telas médias: o menu desce para uma linha própria, sem barra de rolagem */
+@media(min-width:701px) and (max-width:1439px){
+nav{order:3;flex-basis:100%;justify-content:center;flex-wrap:wrap}.bar{row-gap:4px}.bar .btn{margin-left:auto}
+html{scroll-padding-top:124px}
+}
 </style>
 <script>window.va=window.va||function(){(window.vaq=window.vaq||[]).push(arguments)};</script>
 <script defer src="/_vercel/insights/script.js"></script>
@@ -488,7 +519,7 @@ body.natal .hero figure.slider::before{top:-46px;right:6px;width:112px;height:10
     </div>
     <div class="plist">
       <div class="pi"><div><b>Topo simples</b><small>Impresso e recortado</small></div><span class="v">Consulte</span></div>
-      <div class="pi"><div><b>Topo em camadas 3D</b><small>Valor de acordo com o tema e o tamanho do bolo</small></div><span class="v"><small style="display:block;font:500 12px Poppins;color:var(--soft);text-align:right">a partir de</small>R$ 24,90</span></div>
+      <div class="pi"><div><b>Topo em camadas 3D</b><small>Valor de acordo com o tema e o tamanho do bolo</small></div><span class="v"><small style="display:block;font:500 12px Inter,sans-serif;color:var(--soft);text-align:right">a partir de</small>R$ 24,90</span></div>
     </div>
     <div class="note">Para orçar, informe o tema, o nome, a idade, as cores e o tamanho do bolo.</div>
     <a class="btn wa want" style="margin-top:14px" data-want="Topo de bolo (gostaria de um orçamento). Tema: , nome: , idade: , tamanho do bolo: ">Quero esse topo</a>
