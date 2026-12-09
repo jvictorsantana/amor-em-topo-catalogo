@@ -110,6 +110,8 @@ body:not(.client) #back{display:none}
     <label>Camadas da arte (relevo)<select id="cam"><option value="1">1 camada</option><option value="2" selected>2 camadas (dupla)</option><option value="3">3 camadas</option><option value="4">4 camadas</option></select></label>
     <label class="chk"><input id="metal" type="checkbox" checked>Arte com brilho metalizado</label>
     <label class="chk"><input id="spin" type="checkbox" checked>Girar sozinho</label>
+    <button id="vid" type="button" class="ghost">Baixar vídeo do bolo girando</button>
+    <p class="note" id="vidMsg"></p>
     <label class="chk"><input id="drag" type="checkbox">Ajustar topos (arrastar no 3D)</label>
     <div id="dragBox" hidden>
       <p class="note">Arraste um topo para mudar o lugar. Para frente ou para trás, toque no topo e use os botões.</p>
@@ -663,7 +665,32 @@ if(matchMedia('(prefers-reduced-motion: reduce)').matches){ctl.autoRotate=false;
 const ro=new ResizeObserver(()=>{const w=stage.clientWidth,h=stage.clientHeight;renderer.setSize(w,h,false);cam.aspect=w/h;cam.updateProjectionMatrix();});
 ro.observe(stage);
 setInterval(()=>{if(Math.abs(cam.aspect-lastA)>.15&&A&&!anim?.playing){lastA=cam.aspect;build.framed=false;build();}},400);
-renderer.setAnimationLoop(()=>{if(anim?.playing)applyAnim((performance.now()-anim.t)/1000);ctl.update();renderer.render(scene,cam);});
+let recHook=null;
+renderer.setAnimationLoop(()=>{if(anim?.playing)applyAnim((performance.now()-anim.t)/1000);if(recHook)recHook.pre();ctl.update();renderer.render(scene,cam);if(recHook)recHook.post();});
+// vídeo do bolo girando (uma volta), quadrado, com fundo e nome, para catálogo e redes
+$('vid').addEventListener('click',async()=>{
+  if(recHook||!A)return;const btn=$('vid'),msg=$('vidMsg');
+  const types=['video/mp4;codecs=avc1','video/mp4','video/webm;codecs=vp9','video/webm'];const mime=window.MediaRecorder&&types.find(t=>MediaRecorder.isTypeSupported(t));
+  if(!mime){msg.textContent='Este navegador não grava vídeo. Tente pelo Chrome ou Edge.';return;}
+  if(anim&&anim.playing){anim.playing=false;build();}
+  const S=1080,out=document.createElement('canvas');out.width=out.height=S;const g=out.getContext('2d');
+  const spin0=$('spin').checked;ctl.autoRotate=false;renderer.setSize(S,S,false);cam.aspect=1;cam.updateProjectionMatrix();build.framed=false;build();
+  const rot0=group.rotation.y,face=Math.atan2(cam.position.x-ctl.target.x,cam.position.z-ctl.target.z),DUR=8000,name=$('name').value.trim()||'Seu bolo',logo=document.querySelector('.logo');
+  const strm=out.captureStream(0),trk=strm.getVideoTracks()[0],NF=window.__NF||240;let fi=0;const rec=new MediaRecorder(strm,{mimeType:mime,videoBitsPerSecond:8e6}),chunks=[];rec.ondataavailable=e=>{if(e.data.size)chunks.push(e.data)};
+  let t0=0;btn.disabled=true;msg.textContent='Gravando o vídeo… (8 segundos)';
+  const done=new Promise(res=>rec.onstop=res);
+  recHook={pre:()=>{t0=1;group.rotation.y=face+Math.PI*2*Math.min(1,fi/NF);},
+    post:()=>{const bg=g.createRadialGradient(S/2,S*.45,S*.1,S/2,S/2,S*.75);bg.addColorStop(0,'#fff7f8');bg.addColorStop(1,'#f3d3db');g.fillStyle=bg;g.fillRect(0,0,S,S);
+      g.drawImage(renderer.domElement,0,0,S,S);
+      g.fillStyle='#a8264f';g.textAlign='center';g.font='700 64px Georgia, "Times New Roman", serif';g.fillText(name,S/2,96);
+      if(logo&&logo.naturalWidth){const lh=70,lw=lh*logo.naturalWidth/logo.naturalHeight;g.globalAlpha=.9;g.fillStyle='rgba(160,44,84,.92)';g.beginPath();g.roundRect(S/2-lw/2-22,S-lh-46,lw+44,lh+24,20);g.fill();g.globalAlpha=1;g.drawImage(logo,S/2-lw/2,S-lh-34,lw,lh);}
+      if(rec.state==='recording'){trk.requestFrame&&trk.requestFrame();if(++fi>NF)rec.stop();}}};
+  rec.start(250);await done;recHook=null;group.rotation.y=rot0;
+  const w=stage.clientWidth,h=stage.clientHeight;renderer.setSize(w,h,false);cam.aspect=w/h;cam.updateProjectionMatrix();build.framed=false;build();ctl.autoRotate=spin0;
+  const ext=mime.includes('mp4')?'mp4':'webm',blob=new Blob(chunks,{type:mime.split(';')[0]});
+  const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='bolo-3d-'+name.toLowerCase().normalize('NFD').replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'')+'.'+ext;document.body.appendChild(a);a.click();a.remove();
+  setTimeout(()=>URL.revokeObjectURL(a.href),60000);btn.disabled=false;msg.textContent='Vídeo pronto ('+ext.toUpperCase()+'). Se não baixou sozinho, abra pelo site do bolo 3D.';
+});
 const SITE=true;
 const boloId=(location.pathname.match(/\/b\/([A-Za-z0-9_-]{6,40})/)||[])[1]||new URLSearchParams(location.search).get('b');
 function resetLink(){$('linkBox').hidden=true;$('shareMsg').textContent='';$('gen').disabled=false;}
