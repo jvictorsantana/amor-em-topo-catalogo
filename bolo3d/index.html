@@ -131,16 +131,16 @@ const stage=$('stage');
 const renderer=new THREE.WebGLRenderer({antialias:true,alpha:true});
 renderer.setPixelRatio(Math.min(devicePixelRatio,2));
 renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;
-renderer.outputColorSpace=THREE.SRGBColorSpace;renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=1.05;
+renderer.outputColorSpace=THREE.SRGBColorSpace;renderer.toneMapping=THREE.NoToneMapping;
 stage.prepend(renderer.domElement);
 const scene=new THREE.Scene();
-scene.environment=new THREE.PMREMGenerator(renderer).fromScene(new RoomEnvironment(),0.04).texture;
+scene.environment=new THREE.PMREMGenerator(renderer).fromScene(new RoomEnvironment(),0.04).texture;scene.environmentIntensity=.35;
 const cam=new THREE.PerspectiveCamera(32,1,1,500);
 const ctl=new OrbitControls(cam,renderer.domElement);
 ctl.enableDamping=true;ctl.autoRotate=true;ctl.autoRotateSpeed=1.6;ctl.maxPolarAngle=1.5;ctl.enablePan=false;
-const sun=new THREE.DirectionalLight(0xffffff,1.6);sun.position.set(20,45,30);sun.castShadow=true;
+const sun=new THREE.DirectionalLight(0xffffff,1.15);sun.position.set(20,45,30);sun.castShadow=true;
 sun.shadow.mapSize.set(2048,2048);Object.assign(sun.shadow.camera,{left:-40,right:40,top:40,bottom:-40,near:1,far:150});sun.shadow.bias=-0.0004;sun.shadow.radius=6;
-scene.add(sun,new THREE.HemisphereLight(0xfff4ee,0xe8cfc8,1.1));
+scene.add(sun,new THREE.HemisphereLight(0xfff8f2,0xe8d6cf,.75));
 const floor=new THREE.Mesh(new THREE.PlaneGeometry(400,400),new THREE.ShadowMaterial({opacity:0.12}));
 floor.rotation.x=-Math.PI/2;floor.receiveShadow=true;scene.add(floor);
 const group=new THREE.Group();scene.add(group);
@@ -466,6 +466,8 @@ function build(keep){
   let t=2.0;
   const depth=(+$('cam').value||1)*.15,nSh=Math.max(1,Math.round(depth/.03));
   const artMat=(map,extra={})=>new THREE.MeshStandardMaterial({map,transparent:true,alphaTest:.35,roughness:metal?.32:.6,metalness:metal?.55:0,envMapIntensity:metal?2:1,side:THREE.FrontSide,polygonOffset:true,polygonOffsetFactor:-2,...extra});
+  // frente da arte: cor viva como no print (luz própria + sem o filtro de tom que desbota)
+  const vivid=(map,on)=>on?{color:0x8c8c8c,emissive:0xffffff,emissiveMap:map,emissiveIntensity:.55,toneMapped:false}:{};
   const darker=c=>{const cc=new THREE.Color(c);cc.multiplyScalar(.72);return '#'+cc.getHexString()};
   if(A.sideParts.length){
     const geo=new THREE.CylinderGeometry(R+.05,R+.05,H,192,1,true,-Math.PI/2,Math.PI);
@@ -475,7 +477,7 @@ function build(keep){
       const tx=tex(pc),gp=new THREE.Group();gp.position.y=BT+H/2;
       const edge=tex(solidBack(pc,edgeCol));
       for(let q=0;q<nSh;q++){const m=new THREE.Mesh(shells[q],artMat(edge,{metalness:metal?.4:0,roughness:.55}));m.castShadow=q===nSh-1;gp.add(m);}
-      const art=new THREE.Mesh(shells[nSh],artMat(tx));art.castShadow=true;gp.add(art);
+      const art=new THREE.Mesh(shells[nSh],artMat(tx,vivid(tx,!metal)));art.castShadow=true;gp.add(art);
       const sh=new THREE.Mesh(geo,new THREE.MeshBasicMaterial({map:tx,color:0x000000,transparent:true,opacity:.22,alphaTest:.35,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-1}));
       sh.position.y=-.08;sh.rotation.y=-.006;gp.add(sh);
       group.add(gp);step(gp,t,.75,{s:1.5,y:1.5});t+=.6;
@@ -493,7 +495,7 @@ function build(keep){
     const gp=new THREE.Group();gp.position.set(x,y,z);gp.rotation.y=rotY;
     const solid=solidBack(tp.c,backCol),edge=solidBack(tp.c,darker(backCol)),front=tex(tp.c),bk=tex(solid);bk.wrapS=THREE.RepeatWrapping;bk.repeat.x=-1;
     const tm=(map,ex={})=>artMat(map,{metalness:gold?.55:0,roughness:gold?.32:.55,...ex});
-    const f=new THREE.Mesh(geo,tm(front));f.position.z=depth/2;f.castShadow=true;gp.add(f);
+    const f=new THREE.Mesh(geo,tm(front,vivid(front,!gold)));f.position.z=depth/2;f.castShadow=true;gp.add(f);
     const et=tex(edge);for(let q=1;q<nSh;q++){const m=new THREE.Mesh(geo,tm(et,{side:THREE.DoubleSide}));m.position.z=depth/2-depth*q/nSh;gp.add(m);}
     const bkm=new THREE.Mesh(geo,tm(bk));bkm.rotation.y=Math.PI;bkm.position.z=-depth/2;gp.add(bkm);
     group.add(gp);step(gp,t,.8,{y:fh+10,z:5},back);t+=.6;
@@ -542,7 +544,7 @@ function load(src,saved,pcs){
       describe(A);play();$('load')?.remove();resetLink();
     }catch(e){$('diag').textContent=e.message+' Tente uma imagem com o bolo de frente e fundo liso.';}},30)).catch(()=>{$('diag').textContent='Não consegui abrir a imagem.';});
 }
-function showPcs(){const t=$('thumb2');if(lastPcs){t.src=lastPcs;t.hidden=false;$('t2').innerHTML='Topos separados enviados<br>(toque para trocar)';$('rm2').hidden=false;}else{t.hidden=true;t.removeAttribute('src');$('t2').innerHTML='Opcional: imagem com os topos separados<br>(PNG com fundo transparente ou liso, peças afastadas)';$('rm2').hidden=true;}}
+function showPcs(){const t=$('thumb2');if(lastPcs){t.src=lastPcs;t.hidden=false;t.style.display='';$('t2').innerHTML='Topos separados enviados<br>(toque para trocar)';$('rm2').hidden=false;}else{t.hidden=true;t.style.display='none';t.removeAttribute('src');$('t2').innerHTML='Opcional: imagem com os topos separados<br>(PNG com fundo transparente ou liso, peças afastadas)';$('rm2').hidden=true;}}
 const readFile=(f,cb)=>{const fr=new FileReader();fr.onload=()=>cb(fr.result);fr.readAsDataURL(f);};
 $('file2').addEventListener('change',e=>{const f=e.target.files[0];if(!f)return;readFile(f,u=>{lastPcs=u;if(lastSrc)load(lastSrc,undefined,u);else showPcs();});e.target.value='';});
 $('rm2').addEventListener('click',()=>{lastPcs=null;if(lastSrc)load(lastSrc,undefined,null);else showPcs();});
