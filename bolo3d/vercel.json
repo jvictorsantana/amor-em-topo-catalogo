@@ -1,0 +1,3 @@
+{ "rewrites": [ { "source": "/b/:id", "destination": "/index.html" } ],
+  "functions": { "api/bolo.js": { "maxDuration": 15 } },
+  "headers": [ { "source": "/b/(.*)", "headers": [ { "key": "X-Robots-Tag", "value": "noindex" } ] } ] }

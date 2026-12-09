@@ -1,0 +1,51 @@
+import { put, head, del } from '@vercel/blob';
+import crypto from 'node:crypto';
+
+const ok = (k) => {
+  const want = process.env.EDITOR_KEY || '';
+  if (!want || !k) return false;
+  const a = Buffer.from(String(k)), b = Buffer.from(want);
+  return a.length === b.length && crypto.timingSafeEqual(a, b);
+};
+const valid = (id) => typeof id === 'string' && /^[A-Za-z0-9_-]{6,40}$/.test(id);
+
+export default async function handler(req, res) {
+  res.setHeader('cache-control', 'no-store');
+  try {
+    if (req.method === 'POST') {
+      const { key, img, p } = req.body || {};
+      if (!ok(key)) return res.status(401).json({ error: 'Senha do ateliê incorreta.' });
+      if (typeof img !== 'string' || !img.startsWith('data:image/') || img.length > 4_000_000)
+        return res.status(400).json({ error: 'Imagem inválida ou grande demais.' });
+      const id = crypto.randomBytes(9).toString('base64url');
+      const clean = {};
+      for (const k of ['dia', 'alt', 'cBolo', 'cBase', 'cam', 'name']) if (p && p[k] != null) clean[k] = String(p[k]).slice(0, 80);
+      clean.metal = !!(p && p.metal);
+      await put(`bolos/${id}.json`, JSON.stringify({ img, p: clean, at: Date.now() }), {
+        access: 'public', addRandomSuffix: false, contentType: 'application/json',
+      });
+      return res.status(200).json({ id });
+    }
+    if (req.method === 'GET') {
+      const id = req.query.id;
+      if (!valid(id)) return res.status(400).json({ error: 'Link inválido.' });
+      let meta;
+      try { meta = await head(`bolos/${id}.json`); } catch { return res.status(404).json({ error: 'Não encontrado.' }); }
+      const r = await fetch(meta.url);
+      if (!r.ok) return res.status(404).json({ error: 'Não encontrado.' });
+      res.setHeader('content-type', 'application/json');
+      return res.status(200).send(await r.text());
+    }
+    if (req.method === 'DELETE') {
+      if (!ok(req.headers['x-key'])) return res.status(401).json({ error: 'Senha do ateliê incorreta.' });
+      const id = req.query.id;
+      if (!valid(id)) return res.status(400).json({ error: 'Link inválido.' });
+      try { const meta = await head(`bolos/${id}.json`); await del(meta.url); } catch {}
+      return res.status(200).json({ ok: true });
+    }
+    res.setHeader('allow', 'GET, POST, DELETE');
+    return res.status(405).end();
+  } catch (e) {
+    return res.status(500).json({ error: 'Erro no servidor. Tente de novo.' });
+  }
+}
