@@ -380,17 +380,34 @@ function analyze(img,cover){
 
 // ===== topos separados: cada peça da segunda imagem é achada no bolo pronto e entra inteira e nítida =====
 function extractPieces(img){
-  const mx=Math.max(img.naturalWidth,img.naturalHeight),sc=Math.min(1,1600/mx);
+  const mx=Math.max(img.naturalWidth,img.naturalHeight),sc=Math.min(1600/mx,Math.max(1,(window.__UPS||1)/mx)); // folha pequena é ampliada com suavização: borda da peça sai lisa
   const w=Math.round(img.naturalWidth*sc),h=Math.round(img.naturalHeight*sc);
   const cv=document.createElement('canvas');cv.width=w;cv.height=h;const g=cv.getContext('2d',{willReadFrequently:true});
   g.imageSmoothingQuality='high';g.drawImage(img,0,0,w,h);const d=g.getImageData(0,0,w,h).data;
   const P=i=>[d[i*4],d[i*4+1],d[i*4+2],d[i*4+3]];
   const cs=[P(0),P(w-1),P((h-1)*w),P(h*w-1)];const transp=cs.filter(c=>c[3]<40).length>=2;
-  const bg=[0,1,2].map(k=>cs.reduce((s,c)=>s+c[k],0)/4);
+  // cor do fundo: a mais comum na borda da folha (um pixel perdido no canto não engana)
+  const bg=(()=>{const m=new Map();const add=i=>{const p=P(i),k=(p[0]>>3)<<10|(p[1]>>3)<<5|p[2]>>3;const o=m.get(k)||[0,0,0,0];o[0]++;o[1]+=p[0];o[2]+=p[1];o[3]+=p[2];m.set(k,o)};
+    for(let x=0;x<w;x++){add(x);add((h-1)*w+x)}for(let y=0;y<h;y++){add(y*w);add(y*w+w-1)}let b=null;for(const o of m.values())if(!b||o[0]>b[0])b=o;return [b[1]/b[0],b[2]/b[0],b[3]/b[0]];})();
   const al=new Float32Array(w*h),col=new Uint8ClampedArray(w*h*3);
+  // fundo liso: só é fundo o que se liga à borda da imagem com a cor do fundo; dentro da peça tudo é peça,
+  // mesmo partes com cor parecida com o fundo (pelo cinza do Rocky, branco da Everest)
+  let bgm=null;
+  if(!transp){bgm=new Uint8Array(w*h);const st=[],tol=12,dd=new Float32Array(w*h);for(let i=0;i<w*h;i++)dd[i]=dist(P(i),bg);
+    const push=i=>{if(!bgm[i]&&dd[i]<tol){bgm[i]=1;st.push(i)}};
+    for(let x=0;x<w;x++){push(x);push((h-1)*w+x)}for(let y=0;y<h;y++){push(y*w);push(y*w+w-1)}
+    while(st.length){const i=st.pop(),x=i%w,y=(i/w)|0;if(x>0)push(i-1);if(x<w-1)push(i+1);if(y>0)push(i-w);if(y<h-1)push(i+w);}
+    // buracos fechados com a cor exata do fundo (entre braço e corpo) também são fundo
+    const seen=new Uint8Array(w*h),minH=3;
+    for(let i0=0;i0<w*h;i0++){if(bgm[i0]||seen[i0]||dd[i0]>=6)continue;const comp=[i0];seen[i0]=1;for(let k=0;k<comp.length;k++){const i=comp[k],x=i%w,y=(i/w)|0;for(const j of [x>0?i-1:-1,x<w-1?i+1:-1,y>0?i-w:-1,y<h-1?i+w:-1])if(j>=0&&!seen[j]&&!bgm[j]&&dd[j]<6){seen[j]=1;comp.push(j)}}
+      if(comp.length>=minH)for(const i of comp)bgm[i]=1;}
+  }
   for(let i=0;i<w*h;i++){const p=P(i);let a;
-    if(transp)a=p[3]/255;else{a=Math.min(1,(dist(p,bg)-18)/40);if(p[3]<40)a=0;}
-    if(a<=0)continue;al[i]=a;for(let k=0;k<3;k++)col[i*3+k]=transp?p[k]:bg[k]+(p[k]-bg[k])/a;}
+    if(transp)a=p[3]/255;else if(bgm[i])a=0;else{
+      // borda: mistura com o fundo vira transparência suave; miolo fica inteiro
+      const x=i%w,y=(i/w)|0,nb=(x>0&&bgm[i-1])||(x<w-1&&bgm[i+1])||(y>0&&bgm[i-w])||(y<h-1&&bgm[i+w]);
+      a=nb?Math.max(.35,Math.min(1,(dist(p,bg)-4)/40)):1;if(p[3]<40)a=0;}
+    if(a<=0)continue;al[i]=a;for(let k=0;k<3;k++)col[i*3+k]=transp||a>=1?p[k]:bg[k]+(p[k]-bg[k])/a;}
   // grupos: pixels próximos (letras de uma mesma palavra) viram uma peça só
   const gap=Math.max(2,Math.round(mx*sc*.005)),cw=Math.ceil(w/gap),ch=Math.ceil(h/gap),cell=new Uint8Array(cw*ch);
   for(let y=0;y<h;y++)for(let x=0;x<w;x++)if(al[y*w+x]>.5)cell[((y/gap)|0)*cw+((x/gap)|0)]=1;
@@ -399,13 +416,30 @@ function extractPieces(img){
     while(st.length){const j=st.pop(),x=j%cw,y=(j/cw)|0;bx.n++;bx.x0=Math.min(bx.x0,x);bx.y0=Math.min(bx.y0,y);bx.x1=Math.max(bx.x1,x);bx.y1=Math.max(bx.y1,y);
       for(let dy=-1;dy<=1;dy++)for(let dx=-1;dx<=1;dx++){const nx=x+dx,ny=y+dy;if(nx<0||ny<0||nx>=cw||ny>=ch)continue;const q=ny*cw+nx;if(cell[q]&&lab[q]<0){lab[q]=id;st.push(q)}}}
     boxes.push(bx);}
+  // peças grandes que ficaram perto na folha (escudo e Rubble quase encostados) não viram uma peça só:
+  // dentro de cada grupo, cada figura grande separada no pixel vira sua peça; pedacinhos (letras, estrelas) vão com a mais próxima
+  const gid=new Int32Array(w*h).fill(-1),pcs2=[];
+  { const pl=new Int32Array(w*h).fill(-1),pc=[];let tot=0;
+    for(let i0=0;i0<w*h;i0++){if(al[i0]<=.5||pl[i0]>=0)continue;const id=pc.length,c={n:0,sx:0,sy:0,g:lab[(((i0/w)|0)/gap|0)*cw+((i0%w)/gap|0)]},st=[i0];pl[i0]=id;
+      while(st.length){const i=st.pop(),x=i%w,y=(i/w)|0;c.n++;c.sx+=x;c.sy+=y;for(let dy=-1;dy<=1;dy++)for(let dx=-1;dx<=1;dx++){const nx=x+dx,ny=y+dy;if(nx<0||ny<0||nx>=w||ny>=h)continue;const q=ny*w+nx;if(al[q]>.5&&pl[q]<0){pl[q]=id;st.push(q)}}}
+      pc.push(c);tot+=c.n;}
+    const big=c=>c.n>=tot*.05,map=new Int32Array(pc.length).fill(-1);
+    boxes.forEach((bx,g)=>{const mine=pc.map((c,k)=>k).filter(k=>pc[k].g===g),bigs=mine.filter(k=>big(pc[k]));
+      if(bigs.length<=1){const id=pcs2.length;pcs2.push(g);for(const k of mine)map[k]=id;return;}
+      const ids=bigs.map(k=>{const id=pcs2.length;pcs2.push(g);map[k]=id;return id;});
+      for(const k of mine){if(map[k]>=0)continue;const cx0=pc[k].sx/pc[k].n,cy0=pc[k].sy/pc[k].n;let bj=0,bd=1e18;bigs.forEach((b,j)=>{const d=(pc[b].sx/pc[b].n-cx0)**2+(pc[b].sy/pc[b].n-cy0)**2;if(d<bd){bd=d;bj=j}});map[k]=ids[bj];}});
+    for(let i=0;i<w*h;i++)if(pl[i]>=0)gid[i]=map[pl[i]];
+    // borda suave (alfa baixo) vai com o vizinho
+    for(let pass=0;pass<4;pass++)for(let i=0;i<w*h;i++){if(!al[i]||gid[i]>=0)continue;const x=i%w,y=(i/w)|0;for(const j of [x>0?i-1:-1,x<w-1?i+1:-1,y>0?i-w:-1,y<h-1?i+w:-1])if(j>=0&&gid[j]>=0){gid[i]=gid[j];break;}}}
+  const pbox=pcs2.map(()=>({x0:1e9,y0:1e9,x1:-1,y1:-1,n:0}));
+  for(let i=0;i<w*h;i++){const g=gid[i];if(g<0)continue;const b=pbox[g],x=i%w,y=(i/w)|0;b.n++;if(x<b.x0)b.x0=x;if(y<b.y0)b.y0=y;if(x>b.x1)b.x1=x;if(y>b.y1)b.y1=y;}
   const out=[];
-  boxes.forEach((bx,id)=>{if(bx.n<4)return;
-    const x0=bx.x0*gap,y0=bx.y0*gap,x1=Math.min(w,(bx.x1+1)*gap),y1=Math.min(h,(bx.y1+1)*gap),pw=x1-x0,ph=y1-y0;
+  pbox.forEach((bx,id)=>{if(bx.n<4*gap*gap)return;
+    const x0=bx.x0,y0=bx.y0,x1=bx.x1+1,y1=bx.y1+1,pw=x1-x0,ph=y1-y0;
     if(pw*ph<w*h*.0008)return;
     const c=document.createElement('canvas');c.width=pw;c.height=ph;const cg=c.getContext('2d'),im=cg.createImageData(pw,ph);
     let s=[0,0,0],n=0,ax0=1e9,ay0=1e9,ax1=-1,ay1=-1;
-    for(let y=0;y<ph;y++)for(let x=0;x<pw;x++){const gx=x0+x,gy=y0+y,i=gy*w+gx;if(!al[i]||lab[((gy/gap)|0)*cw+((gx/gap)|0)]!==id)continue;
+    for(let y=0;y<ph;y++)for(let x=0;x<pw;x++){const gx=x0+x,gy=y0+y,i=gy*w+gx;if(!al[i]||gid[i]!==id)continue;
       const o=(y*pw+x)*4;im.data[o]=col[i*3];im.data[o+1]=col[i*3+1];im.data[o+2]=col[i*3+2];im.data[o+3]=al[i]*255;
       if(al[i]>.5){ax0=Math.min(ax0,x);ay0=Math.min(ay0,y);ax1=Math.max(ax1,x);ay1=Math.max(ay1,y);if(al[i]>.8){s[0]+=col[i*3];s[1]+=col[i*3+1];s[2]+=col[i*3+2];n++}}}
     // recorta justo na peça
@@ -459,24 +493,29 @@ function matchPieces(I,pieces){
   { const rs=pieces.filter(pc=>first.get(pc).s>=.55).map(pc=>first.get(pc).tw*f/pc.pw).sort((a,b)=>a-b);
     if(rs.length>=3)M=rs[rs.length>>1];}
   const order=[...pieces].sort((a,b)=>first.get(b).s-first.get(a).s);let dirty=false;
-  for(const pc of order){
-    let best=first.get(pc);if(dirty){fillSmall();best=coarse(pc);}
+  const fails=[];
+  const tryPc=(pc,lim,thr)=>{
+    let best=first.get(pc);if(dirty||lim){fillSmall();best=coarse(pc,lim);}
     const score=mkScore(pc,pc.grid);
-    if(best.s<.4){res.push({pc,ok:false});continue;}
+    if(best.s<thr)return false;
     // refinamento na resolução cheia
     const P2=pc.pts.length>400?pc.pts.filter((_,k)=>k%Math.ceil(pc.pts.length/400)===0):pc.pts;
     const fA=new Float32Array(w*h);for(let i=0;i<w*h;i++)fA[i]=taken[i]?-1:A8[i];
     let fb={s:-1};const bx=best.x*f,by=best.y*f,btw=best.tw*f,bar=best.th/best.tw;
     for(const ar of [.92,.96,1,1.04,1.08])for(let sc=.9;sc<=1.101;sc+=.02){const tw=btw*sc,th=tw*bar*ar;
       for(let y=Math.round(by-3*f);y<=by+3*f;y+=Math.max(1,Math.round(f/3)))for(let x=Math.round(bx-3*f);x<=bx+3*f;x+=Math.max(1,Math.round(f/3))){const s=score(x,y,tw,th,fA,C,w,h,P2);if(s>fb.s)fb={s,x,y,tw,th};}}
-    if(fb.s<.4){res.push({pc,ok:false});continue;}
+    if(fb.s<thr)return false;
     // tamanho fora do padrão da folha e encaixe fraco: melhor não usar (a arte do próprio bolo aparece no lugar)
-    {const rr=fb.tw/pc.pw;if(M&&(rr<M*.8||rr>M*1.25)&&fb.s<.65){res.push({pc,ok:false});continue;}}
+    {const rr=fb.tw/pc.pw;if(M&&(rr<M*.8||rr>M*1.25)&&fb.s<.65)return false;}
     // marca como usado o que esta peça explica
     for(let y=Math.max(0,Math.floor(fb.y));y<Math.min(h,fb.y+fb.th);y++)for(let x=Math.max(0,Math.floor(fb.x));x<Math.min(w,fb.x+fb.tw);x++){
       const u=Math.min(pc.pw-1,Math.floor((x-fb.x)/fb.tw*pc.pw)),v=Math.min(pc.ph-1,Math.floor((y-fb.y)/fb.th*pc.ph)),o=(v*pc.pw+u)*4;
       if(pc.data[o+3]>100&&near([pc.data[o],pc.data[o+1],pc.data[o+2]],y*w+x))taken[y*w+x]=1;}
-    dirty=true;res.push({pc,ok:true,s:fb.s,x0:fb.x,y0:fb.y,x1:fb.x+fb.tw,y1:fb.y+fb.th});}
+    dirty=true;res.push({pc,ok:true,s:fb.s,x0:fb.x,y0:fb.y,x1:fb.x+fb.tw,y1:fb.y+fb.th});return true;};
+  for(const pc of order)if(!tryPc(pc,null,.4))fails.push(pc);
+  // segunda chance: a peça tem que estar no que sobrou do bolo, no tamanho da folha; aceita encaixe mais fraco (glitter, peça branca em bolo branco)
+  for(const pc of fails)if(!(M&&tryPc(pc,[M*.8,M*1.25],.3)))res.push({pc,ok:false});
+
   res.M=M*f;return res;
 }
 function placePieces(I,matches){
@@ -606,7 +645,7 @@ function build(keep){
     if(!tp.front){const L=lift+fh*.4+2,st=new THREE.Mesh(new THREE.CylinderGeometry(.08,.08,L,12),new THREE.MeshStandardMaterial({color:0xffffff,roughness:.25,metalness:0,transparent:true,opacity:.92}));
       st.position.set(0,-fh/2+fh*.4-L/2,-depth/2-.1);st.castShadow=true;gp.add(st);}
     group.add(gp);step(gp,t,.8,{y:fh+10,z:5},back);t+=.6;
-    inv.push({peca:tp._m?tp._m.pc.num:null,zona:tp.front?(tp.wall?'frente (presa na lateral)':'frente'):'topo',camada:tp.front?'frente':layer,x_cm:+x.toFixed(1),y_cm:+(y-BT-H).toFixed(1),z_cm:+z.toFixed(1),largura_cm:+fw.toFixed(1),altura_cm:+fh.toFixed(1),escala:+(scl[i]||1).toFixed(2),conferir:!!tp.missing});
+    inv.push({peca:tp._m?tp._m.pc.num:(tp._num||null),zona:tp.front?(tp.wall?'frente (presa na lateral)':'frente'):'topo',camada:tp.front?'frente':layer,x_cm:+x.toFixed(1),y_cm:+(y-BT-H).toFixed(1),z_cm:+z.toFixed(1),largura_cm:+fw.toFixed(1),altura_cm:+fh.toFixed(1),escala:+(scl[i]||1).toFixed(2),conferir:!!tp.missing});
   });
   anim.end=t+.6;
   markSel();showInv();
@@ -650,7 +689,12 @@ window.__an=(i,c)=>analyze(i,c);function analyzeAll(img,pimg){
   a2.sideParts=a2.sideParts.concat(pl.side.sort((p,q)=>p.x0-q.x0).map(s=>{s.c._num=s.num;return s.c}));
   // trava de contagem: peça da folha que não achei no bolo não some, entra atrás no topo marcada para conferir
   { const okm=ms.filter(m=>m.ok),rs=okm.map(m=>(m.x1-m.x0)/m.pc.pw).sort((x,y)=>x-y),ratio=rs.length?rs[rs.length>>1]:1,miss=ms.filter(m=>!m.ok);
-    const Ia=a._,span=Ia.r*1.4;miss.forEach((m,j)=>{const pc=m.pc,wp=pc.pw*ratio,hp=pc.ph*ratio,yb=Ia.b*.55;
+    const Ia=a._,span=Ia.r*1.4;
+    // se sobrou no bolo uma arte do tamanho dessa peça, ela já é a peça (não duplica)
+    const left=[...a2.toppers.filter(t=>!t._m&&!t._num),...a2.sideParts.filter(c=>!c._num&&c.bb)];
+    miss.forEach((m,j)=>{const pc=m.pc,wp=pc.pw*ratio,hp=pc.ph*ratio,yb=Ia.b*.55;
+      const lo=left.find(t=>{const bb=t.bb,tw=bb[2]-bb[0],th=bb[3]-bb[1];return tw>wp*.55&&tw<wp*1.6&&th>hp*.55&&th<hp*1.6&&!t._num;});
+      if(lo){lo._num=pc.num;return;}
       pl.flat.push({c:pc.c,front:false,wall:false,cxp:miss.length>1?-span/2+span*j/(miss.length-1):0,yt:yb+hp,yb,wp,hp,color:pc.color,hd:true,missing:true,_m:{pc,x0:0,y0:0,x1:0,y1:0,ghost:true}});});}
   a2.toppers=a2.toppers.concat(pl.flat).sort((p,q)=>(p.front-q.front)||(q.yt-p.yt));a2.pcsInfo=info;
   // quem fica na frente quando duas peças se cobrem: a que tem as cores da imagem do bolo nessa parte
