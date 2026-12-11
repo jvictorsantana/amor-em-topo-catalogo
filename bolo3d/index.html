@@ -700,7 +700,10 @@ const addScript=u=>new Promise((res,rej)=>{const s=document.createElement('scrip
 async function getUps(){if(UPS)return UPS;
   if(!window.tf)await addScript(CDN+'@tensorflow/tfjs@4.22.0/dist/tf.min.js');
   if(!window.WebUpscaler)await addScript(CDN+'@plotdb/upscaler@0.0.5/index.min.js');
-  UPS=new WebUpscaler({modelType:'realesrgan',model:'anime_fast',modelBaseUrl:SITE?'/models':'models'});await UPS.warmup();return UPS;}
+  UPS=new WebUpscaler({modelType:'realesrgan',model:'anime_fast',modelBaseUrl:'/models'});
+  if(EMB){UPS.loadModel=()=>{const j=EMB.j,bin=Uint8Array.from(atob(EMB.b),c=>c.charCodeAt(0)).buffer;return tf.loadGraphModel(tf.io.fromMemory({modelTopology:j.modelTopology,weightSpecs:j.weightsManifest[0].weights,weightData:bin,format:j.format,generatedBy:j.generatedBy,convertedBy:j.convertedBy,signature:j.signature,userDefinedMetadata:j.userDefinedMetadata}));};}
+  await UPS.warmup();return UPS;}
+const EMB=null;
 function sharpen(src){if(!src)return Promise.resolve(null);if(hdCache.has(src))return hdCache.get(src);
   const p=(async()=>{const img=await loadImg(src);const mx=Math.max(img.naturalWidth,img.naturalHeight);if(mx>=1000)return null;
     if(window.__sharpen)return loadImg(await window.__sharpen(src));
