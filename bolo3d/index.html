@@ -299,12 +299,19 @@ function analyze(img,cover,hd){
   // máscara de arte com transparência suave e cor "limpa" do fundo
   const A8=new Float32Array(w*h),C=new Uint8ClampedArray(w*h*3);
   // a leitura usa a imagem enviada; com a versão nítida (IA), só o desenho das peças vem dela
+  const segD=(p,c1,c2)=>{const v=[c2[0]-c1[0],c2[1]-c1[1],c2[2]-c1[2]],L=v[0]*v[0]+v[1]*v[1]+v[2]*v[2];if(L<400)return 1e9;let t=((p[0]-c1[0])*v[0]+(p[1]-c1[1])*v[1]+(p[2]-c1[2])*v[2])/L;if(t<0||t>1)return 1e9;return Math.hypot(p[0]-c1[0]-t*v[0],p[1]-c1[1]-t*v[1],p[2]-c1[2]-t*v[2]);};
+  const plain=[body,bg,...(board?[board]:[])];
+  const near2=(dd,x,y,c)=>{for(const [dx,dy] of [[2,0],[-2,0],[0,2],[0,-2],[2,2],[-2,-2],[2,-2],[-2,2],[4,0],[-4,0],[0,4],[0,-4],[6,0],[-6,0],[0,6],[0,-6]]){const xx=x+dx,yy=y+dy;if(xx<0||yy<0||xx>=w||yy>=h)continue;const o=(yy*w+xx)*4;if(Math.hypot(dd[o]-c[0],dd[o+1]-c[1],dd[o+2]-c[2])<20)return true;}return false;};
+  // só na divisa entre duas cores lisas (bolo/base/fundo): cinza de uma arte no meio do bolo continua arte
+  const edgeMix=(p,x,y,dd)=>{for(let a=0;a<plain.length;a++)for(let c=a+1;c<plain.length;c++)if(segD(p,plain[a],plain[c])<10&&near2(dd,x,y,plain[a])&&near2(dd,x,y,plain[c]))return true;return false;};
   const fillA=(d,A8,C)=>{
   for(let y=0;y<h;y++)for(let x=0;x<w;x++){
     const i=y*w+x,p=[d[i*4],d[i*4+1],d[i*4+2],d[i*4+3]];if(p[3]<40)continue;
+    if(edgeMix(p,x,y,d))continue; // pixel de transição entre bolo, base e fundo (a ampliação mistura as cores): não é arte
     let ref,a;
     if(inCake(x,y)){
       if(board&&boardRatio&&y>yBot&&dist(p,board)<30)continue;
+      { const bd=board||board0;if(bd&&y>yTop+(yBot-yTop)*.8&&dist(p,bd)<34)continue;} // base aparecendo na curva de baixo do bolo: não é arte
       if(rimBlend(x,y,p))continue;
       const rs=refSide[x]||body,rt=refTop[x]||rs;const ds=dist(p,rs),dt=dist(p,rt);
       const e=ell(x),onTop=y<yTop+e;ref=onTop&&dt<ds?rt:rs;let dd=Math.min(ds,onTop?dt:ds);
