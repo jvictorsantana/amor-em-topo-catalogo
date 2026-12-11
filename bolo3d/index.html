@@ -516,11 +516,14 @@ function matchPieces(I,pieces){
       return m/n*.6+(art?ex/art:0)*.2+(emp?clr/emp:.5)*.2;};
   let M=0;// escala comum das peças (a folha de topos costuma estar toda na mesma escala)
   const coarse=(pc,lim)=>{const pts=pc.ptsC.length>90?pc.ptsC.filter((_,k)=>k%Math.ceil(pc.ptsC.length/90)===0):pc.ptsC;if(pts.length<6)return {s:-1};
-    const asp=pc.ph/pc.pw,score=mkScore(pc,pc.gridA);let best={s:-1};
+    const asp=pc.ph/pc.pw,score=mkScore(pc,pc.gridA);let best={s:-1};const alt=[];
     let lo=Math.max(6,SW*.04),hi=SW;if(lim){lo=Math.max(lo,lim[0]*pc.pw/f);hi=Math.min(hi,lim[1]*pc.pw/f);}
     for(const ar of [.84,1,1.19])for(let tw=lo;tw<=hi;tw*=1.08){const th=tw*asp*ar;if(th>SH)break;
-      for(let y=0;y+th<=SH;y+=2)for(let x=0;x+tw<=SW;x+=2){const s=score(x,y,tw,th,sA,sC,SW,SH,pts,8);if(s>best.s)best={s,x,y,tw,th};}}
-    return best;};
+      for(let y=0;y+th<=SH;y+=2)for(let x=0;x+tw<=SW;x+=2){const s=score(x,y,tw,th,sA,sC,SW,SH,pts,8);if(s>best.s)best={s,x,y,tw,th};
+        // guarda também os melhores em outros lugares (texto preto parece com outro texto preto na imagem pequena)
+        if(s>.3){const c={s,x,y,tw,th},j=alt.findIndex(o=>Math.abs(o.x+o.tw/2-x-tw/2)<Math.max(o.tw,tw)*.5&&Math.abs(o.y+o.th/2-y-th/2)<Math.max(o.th,th)*.5);
+          if(j>=0){if(s>alt[j].s)alt[j]=c;}else if(alt.length<3||s>alt[alt.length-1].s){alt.push(c);}alt.sort((a,b)=>b.s-a.s);if(alt.length>3)alt.length=3;}}}
+    best.alt=alt;return best;};
   // primeiro as peças que aparecem mais inteiras; as escondidas atrás vêm depois
   fillSmall();const first=new Map(pieces.map(pc=>[pc,coarse(pc)]));
   window.__sc=(num,x,y,tw,th)=>{const pc=pieces.find(q=>q.num===num);const fA=new Float32Array(w*h);for(let i=0;i<w*h;i++)fA[i]=taken[i]?-1:A8[i];return [mkScore(pc,pc.grid)(x,y,tw,th,fA,C,w,h,pc.pts),first.get(pc)];};
@@ -528,25 +531,46 @@ function matchPieces(I,pieces){
     if(rs.length>=3)M=rs[rs.length>>1];}
   const order=[...pieces].sort((a,b)=>first.get(b).s-first.get(a).s);let dirty=false;
   const fails=[];
+  const mark=(pc,fb,all)=>{for(let y=Math.max(0,Math.floor(fb.y));y<Math.min(h,fb.y+fb.th);y++)for(let x=Math.max(0,Math.floor(fb.x));x<Math.min(w,fb.x+fb.tw);x++){
+      const u=Math.min(pc.pw-1,Math.floor((x-fb.x)/fb.tw*pc.pw)),v=Math.min(pc.ph-1,Math.floor((y-fb.y)/fb.th*pc.ph)),o=(v*pc.pw+u)*4;
+      if(pc.data[o+3]>100&&(all||near([pc.data[o],pc.data[o+1],pc.data[o+2]],y*w+x)))taken[y*w+x]=1;}};
   const tryPc=(pc,lim,thr)=>{
     let best=first.get(pc);if(dirty||lim){fillSmall();best=coarse(pc,lim);}
     const score=mkScore(pc,pc.grid);
-    if(best.s<thr)return false;
+    if(best.s<thr&&!(lim&&M))return false;if(best.s<0)best={s:-1,x:0,y:0,tw:1,th:1};
     // refinamento na resolução cheia
     const P2=pc.pts.length>400?pc.pts.filter((_,k)=>k%Math.ceil(pc.pts.length/400)===0):pc.pts;
     const fA=new Float32Array(w*h);for(let i=0;i<w*h;i++)fA[i]=taken[i]?-1:A8[i];
-    let fb={s:-1};const bx=best.x*f,by=best.y*f,btw=best.tw*f,bar=best.th/best.tw;
+    let fb={s:-1};
+    // refina o melhor e os outros candidatos fortes na imagem cheia; fica com o que encaixa melhor de verdade
+    const cands=[best,...(best.alt||[]).filter(o=>o!==best&&o.s>=Math.max(thr,best.s-.12))].slice(0,3);
+    // na escala da folha, procura também direto na imagem cheia (letra fina some na imagem pequena)
+    if(lim&&M){const st=Math.max(2,Math.round(f/2));let fx={s:-1};
+      for(const k of [.94,1,1.06]){const tw=M*k*pc.pw,th=tw*pc.ph/pc.pw;for(let y=0;y+th<=h;y+=st)for(let x=0;x+tw<=w;x+=st){const s=score(x,y,tw,th,fA,C,w,h,P2);if(s>fx.s)fx={s,x,y,tw,th};}}
+      if(fx.s>=thr)cands.push({s:fx.s,x:fx.x/f,y:fx.y/f,tw:fx.tw/f,th:fx.th/f});}
+    for(const cand of cands.filter(o=>o.s>=0)){
+    const bx=cand.x*f,by=cand.y*f,btw=cand.tw*f,bar=cand.th/cand.tw;
     for(const ar of [.92,.96,1,1.04,1.08])for(let sc=.9;sc<=1.101;sc+=.02){const tw=btw*sc,th=tw*bar*ar;
-      for(let y=Math.round(by-3*f);y<=by+3*f;y+=Math.max(1,Math.round(f/3)))for(let x=Math.round(bx-3*f);x<=bx+3*f;x+=Math.max(1,Math.round(f/3))){const s=score(x,y,tw,th,fA,C,w,h,P2);if(s>fb.s)fb={s,x,y,tw,th};}}
+      for(let y=Math.round(by-3*f);y<=by+3*f;y+=Math.max(1,Math.round(f/3)))for(let x=Math.round(bx-3*f);x<=bx+3*f;x+=Math.max(1,Math.round(f/3))){const s=score(x,y,tw,th,fA,C,w,h,P2);if(s>fb.s)fb={s,x,y,tw,th};}}}
     if(fb.s<thr)return false;
     // tamanho fora do padrão da folha e encaixe fraco: melhor não usar (a arte do próprio bolo aparece no lugar)
     {const rr=fb.tw/pc.pw;if(M&&(rr<M*.8||rr>M*1.25)&&fb.s<.65)return false;}
     // marca como usado o que esta peça explica
-    for(let y=Math.max(0,Math.floor(fb.y));y<Math.min(h,fb.y+fb.th);y++)for(let x=Math.max(0,Math.floor(fb.x));x<Math.min(w,fb.x+fb.tw);x++){
-      const u=Math.min(pc.pw-1,Math.floor((x-fb.x)/fb.tw*pc.pw)),v=Math.min(pc.ph-1,Math.floor((y-fb.y)/fb.th*pc.ph)),o=(v*pc.pw+u)*4;
-      if(pc.data[o+3]>100&&near([pc.data[o],pc.data[o+1],pc.data[o+2]],y*w+x))taken[y*w+x]=1;}
+    mark(pc,fb,false);
     dirty=true;res.push({pc,ok:true,s:fb.s,x0:fb.x,y0:fb.y,x1:fb.x+fb.tw,y1:fb.y+fb.th});return true;};
-  for(const pc of order)if(!tryPc(pc,null,.4))fails.push(pc);
+  // a folha de topos costuma estar na mesma escala do bolo: primeiro procura cada peça nesse tamanho;
+  // só depois, em qualquer tamanho (peça esticada ou impressa maior)
+  const lim0=M?[M*.8,M*1.25]:null,fails0=[];
+  for(const pc of order)if(!tryPc(pc,lim0,.4))fails0.push(pc);
+  for(const pc of fails0)if(!(lim0&&tryPc(pc,null,.4)))fails.push(pc);
+  // duas peças de tamanho parecido no mesmo lugar (um texto preto parece com outro): fica a que encaixa melhor,
+  // a outra procura de novo fora dali
+  for(let it=0;it<3;it++){const ok=res.filter(q=>q.ok),A_=q=>(q.x1-q.x0)*(q.y1-q.y0);let lose=null,win=null;
+    for(const a of ok)for(const c of ok){if(a===c||a.s>=c.s)continue;const ix=Math.max(0,Math.min(a.x1,c.x1)-Math.max(a.x0,c.x0)),iy=Math.max(0,Math.min(a.y1,c.y1)-Math.max(a.y0,c.y0)),sm=Math.min(A_(a),A_(c));
+      if(sm>=Math.max(A_(a),A_(c))*.4&&ix*iy>sm*.5&&(!lose||a.s<lose.s)){lose=a;win=c;}}
+    if(!lose)break;res.splice(res.indexOf(lose),1);taken.fill(0);
+    for(const q of res)if(q.ok)mark(q.pc,{x:q.x0,y:q.y0,tw:q.x1-q.x0,th:q.y1-q.y0},q===win);
+    dirty=true;if(!tryPc(lose.pc,lim0,.4))fails.push(lose.pc);}
   // segunda chance: a peça tem que estar no que sobrou do bolo, no tamanho da folha; aceita encaixe mais fraco (glitter, peça branca em bolo branco)
   for(const pc of fails)if(!(M&&tryPc(pc,[M*.8,M*1.25],.3)))res.push({pc,ok:false});
 
