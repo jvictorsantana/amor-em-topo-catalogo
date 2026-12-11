@@ -195,8 +195,11 @@ function analyze(img,cover,hd){
     const all=[...m.values()],col=o=>[o[1]/o[4],o[2]/o[4],o[3]/o[4]],out=[];
     for(const o of [...all].sort((a,b)=>b[0]-a[0]).slice(0,2).concat([...all].sort((a,b)=>b[4]-a[4]).slice(0,5))){const c=col(o);if(!out.some(q=>dist(q,c)<20))out.push(c);}
     return out;})();
-  const straight=bd=>{const f=likeFor(bd),bins=new Map();for(let y=0;y<h;y+=2){let a=-1,b2=-1;for(let x=0;x<w;x+=2){if(f(px(x,y))){if(a<0)a=x;b2=x;}}if(a>=0&&b2-a>w*.15){const k=Math.round((b2-a)/(w*.01));bins.set(k,(bins.get(k)||0)+1);}}
-    let best=0;for(const [k,c] of bins){const c3=c+(bins.get(k-1)||0)+(bins.get(k+1)||0);if(c3>best)best=c3;}return best;};
+  // lateral reta = as duas bordas paradas no mesmo lugar por muitas linhas (a base é uma elipse: as bordas andam)
+  const straight=bd=>{const f=likeFor(bd),bins=new Map(),u=w*.01;for(let y=0;y<h;y+=2){let a=-1,b2=-1,n=0;for(let x=0;x<w;x+=2){if(f(px(x,y))){if(a<0)a=x;b2=x;n++;}}
+      // só as bordas com a cor (mistura do contorno com o fundo) não é lateral: a cor tem que encher boa parte da linha
+      if(a>=0&&b2-a>w*.15&&n*2>=(b2-a)*.25){const k=Math.round(a/u)*1000+Math.round(b2/u);bins.set(k,(bins.get(k)||0)+1);}}
+    let best=0;for(const k of bins.keys()){let c3=0;for(const da of [-1,0,1])for(const db of [-1,0,1])c3+=bins.get(k+da*1000+db)||0;if(c3>best)best=c3;}return best;};
   let body=null,bsc=-1;window.__cands=[];for(const c of cands){const sc0=straight(c);window.__cands.push([c.map(Math.round),sc0]);if(sc0>bsc){bsc=sc0;body=c;}}
   if(!body)throw new Error('Não encontrei o bolo na imagem.');
   // "parece bolo": mesma cor do bolo, aceitando sombra e luz
@@ -655,7 +658,8 @@ function build(keep){
   for(let it=0;it<4;it++)for(const [f,bk] of (A.occ||[]))if(zzs[bk]>zzs[f]-.2)zzs[bk]=Math.max(-.9,zzs[f]-.2),zzs[f]=Math.max(zzs[f],zzs[bk]+.2);
   const P=A.toppers.map((tp,i)=>{
     const sc=scl[i]||1,fw=tp.wp*k*sc,fh=tp.hp*k*sc;let x=tp.cxp*k,y,z,rotY=0,lift=0;
-    if(tp.front){z=Math.sqrt(Math.max(0,R*R-x*x))+.5+depth;y=BT+(tp.wall?Math.max(0,(A._.H+tp.yb)*k):0)+fh/2;rotY=tp.wall?0:Math.atan2(x,z);if(tp.wall){const xin=Math.max(0,Math.abs(x)-fw/2);z=Math.sqrt(Math.max(0,R*R-Math.min(R,xin+fw*.08)**2))+.3+depth;}}
+    if(tp.front){z=Math.sqrt(Math.max(0,R*R-x*x))+.5+depth;y=BT+(tp.wall?Math.max(0,(A._.H+tp.yb)*k):0)+fh/2;const out=Math.abs(x)>R*.8;rotY=tp.wall||out?0:Math.atan2(x,z);if(tp.wall||out){ // peça apoiada na base fora do bolo fica de frente (não de lado)
+const xin=Math.max(0,Math.abs(x)-fw/2);z=Math.sqrt(Math.max(0,R*R-Math.min(R,xin+fw*.08)**2))+.3+depth;}}
     else{const bb3=Math.max(3,A.b),fl=tp.yb>bb3*1.15+3;const zz=zzs[i];z=zz*Math.sqrt(Math.max(0,R*R-x*x))+i*.04;
       lift=fl?Math.max(0,(tp.yb+zz*bb3)*k):0;y=BT+H-.3+lift+fh/2;}
     return {tp,i,fw,fh,x,y,z,rotY,lift};});
