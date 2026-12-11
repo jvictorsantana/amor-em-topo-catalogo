@@ -110,6 +110,8 @@ body:not(.client) #back{display:none}
     <label>Camadas da arte (relevo)<select id="cam"><option value="1">1 camada</option><option value="2" selected>2 camadas (dupla)</option><option value="3">3 camadas</option><option value="4">4 camadas</option></select></label>
     <label class="chk"><input id="metal" type="checkbox" checked>Arte com brilho metalizado</label>
     <label class="chk"><input id="spin" type="checkbox" checked>Girar sozinho</label>
+    <label class="chk"><input id="ai" type="checkbox" checked>Deixar o desenho nítido com IA (print pequeno)</label>
+    <button id="hdDl" type="button" class="ghost" hidden>Baixar imagens nítidas (1500 px)</button>
     <button id="vid" type="button" class="ghost">Baixar vídeo do bolo girando (montagem + volta)</button>
     <p class="note" id="vidMsg"></p>
     <label class="chk"><input id="drag" type="checkbox">Ajustar peças (topos e lateral)</label>
@@ -161,12 +163,13 @@ const group=new THREE.Group();scene.add(group);
 const dist=(a,b)=>Math.hypot(a[0]-b[0],a[1]-b[1],a[2]-b[2]);
 const hex=c=>'#'+c.slice(0,3).map(v=>Math.round(v).toString(16).padStart(2,'0')).join('');
 
-function analyze(img,cover){
+function analyze(img,cover,hd){
   const mxd=Math.max(img.naturalWidth,img.naturalHeight),sc=mxd<1000?1200/mxd:Math.min(1,2400/mxd);
   const w=Math.round(img.naturalWidth*sc),h=Math.round(img.naturalHeight*sc);
   const cv=document.createElement('canvas');cv.width=w;cv.height=h;
   const g=cv.getContext('2d',{willReadFrequently:true});g.imageSmoothingEnabled=true;g.imageSmoothingQuality='high';g.drawImage(img,0,0,w,h);
   const d=g.getImageData(0,0,w,h).data;
+  let dh=null;if(hd){const c2=document.createElement('canvas');c2.width=w;c2.height=h;const g2=c2.getContext('2d',{willReadFrequently:true});g2.imageSmoothingQuality='high';g2.drawImage(hd,0,0,w,h);dh=g2.getImageData(0,0,w,h).data;}
   const px=(x,y)=>{x=Math.max(0,Math.min(w-1,Math.round(x)));y=Math.max(0,Math.min(h-1,Math.round(y)));const i=(y*w+x)*4;return [d[i],d[i+1],d[i+2],d[i+3]]};
   // fundo: a cor mais comum na borda da imagem (um canto pode ter marca ou enfeite)
   const cs=(()=>{const m=new Map(),pts=[];for(let q=0;q<=60;q++){const fx=1+(w-3)*q/60,fy=1+(h-3)*q/60;pts.push(px(fx,1),px(fx,h-2),px(1,fy),px(w-2,fy));}
@@ -291,6 +294,8 @@ function analyze(img,cover){
     return dist(p,[bg[0]+t*v[0],bg[1]+t*v[1],bg[2]+t*v[2]])<14;};
   // máscara de arte com transparência suave e cor "limpa" do fundo
   const A8=new Float32Array(w*h),C=new Uint8ClampedArray(w*h*3);
+  // a leitura usa a imagem enviada; com a versão nítida (IA), só o desenho das peças vem dela
+  const fillA=(d,A8,C)=>{
   for(let y=0;y<h;y++)for(let x=0;x<w;x++){
     const i=y*w+x,p=[d[i*4],d[i*4+1],d[i*4+2],d[i*4+3]];if(p[3]<40)continue;
     let ref,a;
@@ -313,8 +318,9 @@ function analyze(img,cover){
     }
     a=Math.min(1,a);if(a<=0)continue;A8[i]=a;
     for(let k=0;k<3;k++)C[i*3+k]=ref[k]+(p[k]-ref[k])/a;
-  }
-  if(cover)for(let i=0;i<w*h;i++)if(cover[i])A8[i]=0;
+  }};
+  fillA(d,A8,C);let A8t=A8,Ct=C;if(dh){A8t=new Float32Array(w*h);Ct=new Uint8ClampedArray(w*h*3);fillA(dh,A8t,Ct);}
+  if(cover)for(let i=0;i<w*h;i++)if(cover[i]){A8[i]=0;A8t[i]=0;}
   // peças conectadas
   const lab=new Int32Array(w*h).fill(-1),comps=[];
   for(let i=0;i<w*h;i++){if(A8[i]<.4||lab[i]>=0)continue;const id=comps.length,c={x0:1e9,y0:1e9,x1:-1,y1:-1,n:0,side:0},st=[i];lab[i]=id;
@@ -327,7 +333,7 @@ function analyze(img,cover){
     const push=(x,y)=>{const q=(y-c.y0)*bw+(x-c.x0);if(seen[q]||lab[y*w+x]===id)return;seen[q]=1;st.push(x,y)};
     for(let x=c.x0;x<=c.x1;x++){push(x,c.y0);push(x,c.y1)}for(let y=c.y0;y<=c.y1;y++){push(c.x0,y);push(c.x1,y)}
     while(st.length){const y=st.pop(),x=st.pop();for(const [dx,dy] of [[1,0],[-1,0],[0,1],[0,-1]]){const nx=x+dx,ny=y+dy;if(nx>=c.x0&&nx<=c.x1&&ny>=c.y0&&ny<=c.y1)push(nx,ny)}}
-    for(let y=c.y0;y<=c.y1;y++)for(let x=c.x0;x<=c.x1;x++){const q=(y-c.y0)*bw+(x-c.x0),i=y*w+x;if(!seen[q]&&lab[i]!==id){lab[i]=id;A8[i]=1;C[i*3]=d[i*4];C[i*3+1]=d[i*4+1];C[i*3+2]=d[i*4+2];c.n++;if(inSide(x,y))c.side++;}}}
+    for(let y=c.y0;y<=c.y1;y++)for(let x=c.x0;x<=c.x1;x++){const q=(y-c.y0)*bw+(x-c.x0),i=y*w+x;if(!seen[q]&&lab[i]!==id){lab[i]=id;A8[i]=1;C[i*3]=d[i*4];C[i*3+1]=d[i*4+1];C[i*3+2]=d[i*4+2];A8t[i]=1;{const e=dh||d;Ct[i*3]=e[i*4];Ct[i*3+1]=e[i*4+1];Ct[i*3+2]=e[i*4+2];}c.n++;if(inSide(x,y))c.side++;}}}
   const minN=Math.max(25,w*h*.00004);
   // arte da lateral que passa da borda de cima: a parte de cima vira peça própria (topo)
   for(const c of comps.slice()){if(c.side<c.n*.6||c.n-c.side<Math.max(minN,c.n*.04))continue;const id=comps.indexOf(c);let nu=0;
@@ -366,15 +372,15 @@ function analyze(img,cover){
     for(let v=0;v<TH;v++)for(let u=u0;u<u1;u++){const th=-Math.PI/2+(u+.5)/TW*Math.PI;const sx=Math.round(cx+r*Math.sin(th)),sy=Math.round(yTop+b*Math.cos(th)+(v+.5)/TH*H);
       const fx=cx+r*Math.sin(th)-.5,fy=yTop+b*Math.cos(th)+(v+.5)/TH*H-.5,ix=Math.floor(fx),iy=Math.floor(fy),ax=fx-ix,ay=fy-iy;
       let al=0,cr=0,cgc=0,cb=0;
-      for(let q=0;q<4;q++){const xx=ix+(q&1),yy=iy+(q>>1);if(xx<0||yy<0||xx>=w||yy>=h)continue;const i=yy*w+xx;if(!A8[i]||owner(xx,yy)!==k)continue;
-        const wt=((q&1)?ax:1-ax)*((q>>1)?ay:1-ay)*A8[i];al+=wt;cr+=wt*C[i*3];cgc+=wt*C[i*3+1];cb+=wt*C[i*3+2];}
+      for(let q=0;q<4;q++){const xx=ix+(q&1),yy=iy+(q>>1);if(xx<0||yy<0||xx>=w||yy>=h)continue;const i=yy*w+xx;if(!A8t[i]||owner(xx,yy)!==k)continue;
+        const wt=((q&1)?ax:1-ax)*((q>>1)?ay:1-ay)*A8t[i];al+=wt;cr+=wt*Ct[i*3];cgc+=wt*Ct[i*3+1];cb+=wt*Ct[i*3+2];}
       if(al<=0)continue;const o=(v*TW+u)*4;
       id.data[o]=cr/al;id.data[o+1]=cgc/al;id.data[o+2]=cb/al;id.data[o+3]=Math.min(255,al*255);if(al>.8){gsum[0]+=cr/al;gsum[1]+=cgc/al;gsum[2]+=cb/al;gn++}}
     cg.putImageData(id,0,0);c.bb=[gq.x0,gq.y0,gq.x1,gq.y1];return c;});
   const flatPiece=(gq,G,front)=>{const x0=Math.max(0,gq.x0-3),y0=Math.max(0,gq.y0-3),x1=Math.min(w-1,gq.x1+3),y1=Math.min(h-1,gq.y1+3),fw=x1-x0+1,fh=y1-y0+1;
     const c=document.createElement('canvas');c.width=fw;c.height=fh;const cg=c.getContext('2d'),id=cg.createImageData(fw,fh);let s=[0,0,0],n=0;
-    for(let y=0;y<fh;y++)for(let x=0;x<fw;x++){const i=(y0+y)*w+x0+x;if(!A8[i]||owner(x0+x,y0+y)!==G)continue;const o=(y*fw+x)*4;
-      id.data[o]=C[i*3];id.data[o+1]=C[i*3+1];id.data[o+2]=C[i*3+2];id.data[o+3]=A8[i]*255;if(A8[i]>.8){s[0]+=C[i*3];s[1]+=C[i*3+1];s[2]+=C[i*3+2];n++}}
+    for(let y=0;y<fh;y++)for(let x=0;x<fw;x++){const i=(y0+y)*w+x0+x;if(!A8t[i]||owner(x0+x,y0+y)!==G)continue;const o=(y*fw+x)*4;
+      id.data[o]=Ct[i*3];id.data[o+1]=Ct[i*3+1];id.data[o+2]=Ct[i*3+2];id.data[o+3]=A8t[i]*255;if(A8t[i]>.8){s[0]+=Ct[i*3];s[1]+=Ct[i*3+1];s[2]+=Ct[i*3+2];n++}}
     cg.putImageData(id,0,0);
     return {c,bb:[x0,y0,x1,y1],front,cxp:(x0+x1)/2-cx,yt:yTop-y0,yb:yTop-y1,wp:fw,hp:fh,color:n?s.map(v=>v/n):null};};
   const toppers=topG.map((gq,k)=>flatPiece(gq,100+k,false)).concat(frontG.map((gq,k)=>flatPiece(gq,1000+k,true)),wallG.map((gq,k)=>Object.assign(flatPiece(gq,2000+k,true),{wall:true})));
@@ -384,7 +390,7 @@ function analyze(img,cover){
 }
 
 // ===== topos separados: cada peça da segunda imagem é achada no bolo pronto e entra inteira e nítida =====
-function extractPieces(img){
+function extractPieces(img,hd){
   const mx=Math.max(img.naturalWidth,img.naturalHeight),sc=Math.min(1600/mx,Math.max(1,(window.__UPS||1)/mx)); // folha pequena é ampliada com suavização: borda da peça sai lisa
   const w=Math.round(img.naturalWidth*sc),h=Math.round(img.naturalHeight*sc);
   const cv=document.createElement('canvas');cv.width=w;cv.height=h;const g=cv.getContext('2d',{willReadFrequently:true});
@@ -461,7 +467,13 @@ function extractPieces(img){
       gridA.push(cnt?[s0/cnt,s1/cnt,s2/cnt,sa/n]:[0,0,0,sa/Math.max(1,n)]);}
     const ptsC=[];for(let k=0;k<gridA.length;k++)if(gridA[k][3]>.7)ptsC.push({u:((k%G)+.5)/G,v:(((k/G)|0)+.5)/G,c:gridA[k]});
     for(const L of [pts,ptsC])for(let k=L.length-1,sd=7;k>0;k--){sd=(sd*16807)%2147483647;const j=sd%(k+1);[L[k],L[j]]=[L[j],L[k]];}
-    out.push({c:c2,data:dd,pw:tw,ph:th,G,grid,gridA,pts,ptsC,ox:x0+ax0,oy:y0+ay0,color:n?s.map(v=>v/n):null});});
+    // versão nítida (IA): mesma peça, desenho da imagem ampliada e contorno do recorte ampliado com suavidade
+    let hdp=null;if(hd){const kx=hd.naturalWidth/w,ky=hd.naturalHeight/h,HW=Math.max(1,Math.round(tw*kx)),HH=Math.max(1,Math.round(th*ky));
+      if(HW>tw*1.3){const hc=document.createElement('canvas');hc.width=HW;hc.height=HH;const hg=hc.getContext('2d',{willReadFrequently:true});hg.imageSmoothingQuality='high';
+        hg.drawImage(c2,0,0,HW,HH);const ad=hg.getImageData(0,0,HW,HH).data;hg.clearRect(0,0,HW,HH);hg.drawImage(hd,(x0+ax0)*kx,(y0+ay0)*ky,tw*kx,th*ky,0,0,HW,HH);
+        const im2=hg.getImageData(0,0,HW,HH),q=im2.data;for(let o=3;o<q.length;o+=4){const a=ad[o];q[o]=a<=0?0:Math.max(0,Math.min(255,(a-150)*2.6+150));if(q[o]<60){q[o-3]=ad[o-3];q[o-2]=ad[o-2];q[o-1]=ad[o-1];}}
+        hg.putImageData(im2,0,0);hdp={c:hc,data:q,w:HW,h:HH};}}
+    out.push({c:c2,hd:hdp,data:dd,pw:tw,ph:th,G,grid,gridA,pts,ptsC,ox:x0+ax0,oy:y0+ay0,color:n?s.map(v=>v/n):null});});
   out.sort((a,b)=>(a.oy-b.oy)||(a.ox-b.ox));out.forEach((p,k)=>p.num=k+1);
   return out;
 }
@@ -537,15 +549,16 @@ function placePieces(I,matches){
     { const mx=(m.x0+m.x1)/2,out=Math.max(0,Math.min(m.x1,cx+r)-Math.max(m.x0,cx-r))<(m.x1-m.x0)*.5;
       if(Math.abs(mx-cx)>r*.75&&out&&m.y1>yTop+H*.6&&m.y0<yTop+H*.6)kind=3;}
     if(kind===0){
+      const S=pc.hd||{data:pc.data,w:pc.pw,h:pc.ph};
       const c=document.createElement('canvas');c.width=TW;c.height=TH;const cg=c.getContext('2d'),id=cg.createImageData(TW,TH);
       const as=x=>Math.asin(Math.max(-1,Math.min(1,(x-cx)/r)));const u0=Math.max(0,Math.floor((as(m.x0)+Math.PI/2)/Math.PI*TW)),u1=Math.min(TW,Math.ceil((as(m.x1)+Math.PI/2)/Math.PI*TW));
       for(let v=0;v<TH;v++)for(let u=u0;u<u1;u++){const th2=-Math.PI/2+(u+.5)/TW*Math.PI,sx=cx+r*Math.sin(th2),sy=yTop+b*Math.cos(th2)+(v+.5)/TH*H;
-        const fx=(sx-m.x0)/tw*pc.pw-.5,fy=(sy-m.y0)/th*pc.ph-.5,ix=Math.floor(fx),iy=Math.floor(fy),ax=fx-ix,ay=fy-iy;let al=0,cr=0,cgc=0,cb=0;
-        for(let q=0;q<4;q++){const xx=ix+(q&1),yy=iy+(q>>1);if(xx<0||yy<0||xx>=pc.pw||yy>=pc.ph)continue;const o=(yy*pc.pw+xx)*4,a=pc.data[o+3]/255;if(!a)continue;
-          const wt=((q&1)?ax:1-ax)*((q>>1)?ay:1-ay)*a;al+=wt;cr+=wt*pc.data[o];cgc+=wt*pc.data[o+1];cb+=wt*pc.data[o+2];}
+        const fx=(sx-m.x0)/tw*S.w-.5,fy=(sy-m.y0)/th*S.h-.5,ix=Math.floor(fx),iy=Math.floor(fy),ax=fx-ix,ay=fy-iy;let al=0,cr=0,cgc=0,cb=0;
+        for(let q=0;q<4;q++){const xx=ix+(q&1),yy=iy+(q>>1);if(xx<0||yy<0||xx>=S.w||yy>=S.h)continue;const o=(yy*S.w+xx)*4,a=S.data[o+3]/255;if(!a)continue;
+          const wt=((q&1)?ax:1-ax)*((q>>1)?ay:1-ay)*a;al+=wt;cr+=wt*S.data[o];cgc+=wt*S.data[o+1];cb+=wt*S.data[o+2];}
         if(al<=0)continue;const o=(v*TW+u)*4;id.data[o]=cr/al;id.data[o+1]=cgc/al;id.data[o+2]=cb/al;id.data[o+3]=Math.min(255,al*255);}
       cg.putImageData(id,0,0);side.push({c,x0:m.x0,num:pc.num});
-    }else flat.push({c:pc.c,front:kind>=2,wall:kind===3,cxp:(m.x0+m.x1)/2-cx,yt:yTop-m.y0,yb:yTop-m.y1,wp:tw,hp:th,color:pc.color,hd:true,_m:m});
+    }else flat.push({c:pc.hd?pc.hd.c:pc.c,front:kind>=2,wall:kind===3,cxp:(m.x0+m.x1)/2-cx,yt:yTop-m.y0,yb:yTop-m.y1,wp:tw,hp:th,color:pc.color,hd:true,_m:m});
   }
   return {cover,side,flat};
 }
@@ -681,13 +694,34 @@ function describe(a){
   $('diag').textContent=txt;
 }
 let lastSrc=null,lastPcs=null;
+// IA de nitidez (Real-ESRGAN para desenhos), roda no próprio navegador: a imagem não sai do computador
+const CDN='https://cdn.jsdelivr.net/npm/';let UPS=null;const hdCache=new Map();let hdTok=0;
+const addScript=u=>new Promise((res,rej)=>{const s=document.createElement('script');s.src=u;s.crossOrigin='anonymous';s.onload=res;s.onerror=()=>rej(new Error('script'));document.head.appendChild(s);});
+async function getUps(){if(UPS)return UPS;
+  if(!window.tf)await addScript(CDN+'@tensorflow/tfjs@4.22.0/dist/tf.min.js');
+  if(!window.WebUpscaler)await addScript(CDN+'@plotdb/upscaler@0.0.5/index.min.js');
+  UPS=new WebUpscaler({modelType:'realesrgan',model:'anime_fast',modelBaseUrl:SITE?'/models':'models'});await UPS.warmup();return UPS;}
+function sharpen(src){if(!src)return Promise.resolve(null);if(hdCache.has(src))return hdCache.get(src);
+  const p=(async()=>{const img=await loadImg(src);const mx=Math.max(img.naturalWidth,img.naturalHeight);if(mx>=1000)return null;
+    if(window.__sharpen)return loadImg(await window.__sharpen(src));
+    const u=await getUps();const c=document.createElement('canvas');c.width=img.naturalWidth;c.height=img.naturalHeight;const g=c.getContext('2d');g.drawImage(img,0,0);
+    let id=g.getImageData(0,0,c.width,c.height);for(let k=0;k<2&&Math.max(id.width,id.height)<1000;k++){id=await u.upscaleImageData(id);await new Promise(r=>setTimeout(r,0));}
+    const o=document.createElement('canvas');o.width=id.width;o.height=id.height;o.getContext('2d').putImageData(id,0,0);return loadImg(o.toDataURL('image/png'));})();
+  p.catch(()=>hdCache.delete(src));hdCache.set(src,p);return p;}
+function hdPass(img,pimg){const tok=++hdTok;$('hdDl').hidden=true;if(!$('ai').checked||lastSrc===SAMPLE)return;
+  const small=Math.max(img.naturalWidth,img.naturalHeight)<1000||(pimg&&Math.max(pimg.naturalWidth,pimg.naturalHeight)<1000);if(!small)return;
+  const base=$('diag').textContent;$('diag').textContent=base+' Deixando o desenho nítido com IA…';
+  Promise.all([sharpen(lastSrc),sharpen(lastPcs)]).then(([hb,hp])=>{if(tok!==hdTok)return;if(!hb&&!hp){$('diag').textContent=base;return;}
+    const n=analyzeAll(img,pimg,hb,hp);A=n;describe(A);$('diag').textContent+=' Desenho nítido com IA ✓';hdImgs=[hb,hp];$('hdDl').hidden=!!document.body.classList.contains('client');
+    if(anim&&anim.playing)play();else build();}).catch(e=>{if(tok!==hdTok)return;$('diag').textContent=base+' (Não consegui usar a IA de nitidez neste navegador; segue com a imagem normal.)';});}
+let hdImgs=[null,null];
 const loadImg=src=>new Promise((res,rej)=>{const i=new Image();i.onload=()=>res(i);i.onerror=rej;i.src=src;});
-window.__an=(i,c)=>analyze(i,c);function analyzeAll(img,pimg){
-  const a=analyze(img);if(!pimg)return a;
-  const pieces=extractPieces(pimg),ms=matchPieces(a._,pieces),pl=placePieces(a._,ms);
+window.__an=(i,c)=>analyze(i,c);function analyzeAll(img,pimg,hb,hp){
+  const a=analyze(img,null,hb);if(!pimg)return a;
+  const pieces=extractPieces(pimg,hp),ms=matchPieces(a._,pieces),pl=placePieces(a._,ms);
   const info={n:pieces.length,miss:ms.filter(m=>!m.ok).map(m=>m.pc.num).sort((x,y)=>x-y)};info.ok=info.n-info.miss.length;
   if(!info.ok){a.pcsInfo=info;return a;}
-  const a2=analyze(img,pl.cover);
+  const a2=analyze(img,pl.cover,hb);
   // sobras do bolo que ficam em cima de uma peça encaixada são a mesma arte: saem
   const boxes=ms.filter(m=>m.ok).map(m=>[m.x0,m.y0,m.x1,m.y1]);
   const dup=bb=>{const ar=Math.max(1,(bb[2]-bb[0])*(bb[3]-bb[1]));return boxes.some(q=>Math.max(0,Math.min(bb[2],q[2])-Math.max(bb[0],q[0]))*Math.max(0,Math.min(bb[3],q[3])-Math.max(bb[1],q[1]))>ar*.5)};
@@ -703,7 +737,7 @@ window.__an=(i,c)=>analyze(i,c);function analyzeAll(img,pimg){
     miss.forEach((m,j)=>{const pc=m.pc,wp=pc.pw*ratio,hp=pc.ph*ratio,yb=Ia.b*.55;
       const lo=left.find(t=>{const bb=t.bb,tw=bb[2]-bb[0],th=bb[3]-bb[1];return tw>wp*.55&&tw<wp*1.6&&th>hp*.55&&th<hp*1.6&&!t._num;});
       if(lo){lo._num=pc.num;return;}
-      pl.flat.push({c:pc.c,front:false,wall:false,cxp:miss.length>1?-span/2+span*j/(miss.length-1):0,yt:yb+hp,yb,wp,hp,color:pc.color,hd:true,missing:true,_m:{pc,x0:0,y0:0,x1:0,y1:0,ghost:true}});});}
+      pl.flat.push({c:pc.hd?pc.hd.c:pc.c,front:false,wall:false,cxp:miss.length>1?-span/2+span*j/(miss.length-1):0,yt:yb+hp,yb,wp,hp,color:pc.color,hd:true,missing:true,_m:{pc,x0:0,y0:0,x1:0,y1:0,ghost:true}});});}
   a2.toppers=a2.toppers.concat(pl.flat).sort((p,q)=>(p.front-q.front)||(q.yt-p.yt));a2.pcsInfo=info;
   // quem fica na frente quando duas peças se cobrem: a que tem as cores da imagem do bolo nessa parte
   const I=a._,occ=[],T=a2.toppers;
@@ -724,7 +758,7 @@ function load(src,saved,pcs){
       $('metal').checked=A.isGold;
       moves=saved&&saved.moves?saved.moves:{};smoves=saved&&saved.smoves?saved.smoves:{};scl=saved&&saved.scl?saved.scl:{};sscl=saved&&saved.sscl?saved.sscl:{};selT=-1;selS=-1;
       if(saved){for(const k of ['dia','alt','cBolo','cBase','cam','name'])if(saved[k]!=null)$(k).value=saved[k];$('metal').checked=!!saved.metal;$('title').textContent=saved.name||'Seu bolo';document.querySelector('.cap p').textContent='Veja seu bolo sendo montado, com carinho';}
-      describe(A);play();$('load')?.remove();resetLink();
+      describe(A);play();$('load')?.remove();resetLink();hdPass(img,pimg);
     }catch(e){$('diag').textContent=e.message+' Tente uma imagem com o bolo de frente e fundo liso.';}},30)).catch(()=>{$('diag').textContent='Não consegui abrir a imagem.';});
 }
 function showPcs(){const t=$('thumb2');if(lastPcs){t.src=lastPcs;t.hidden=false;t.style.display='';$('t2').innerHTML='Topos separados enviados<br>(toque para trocar)';$('rm2').hidden=false;}else{t.hidden=true;t.style.display='none';t.removeAttribute('src');$('t2').innerHTML='Opcional: imagem com os topos separados<br>(PNG com fundo transparente ou liso, peças afastadas)';$('rm2').hidden=true;}}
@@ -791,6 +825,15 @@ setInterval(()=>{if(Math.abs(cam.aspect-lastA)>.15&&A&&!anim?.playing){lastA=cam
 let recHook=null,recBusy=false;
 renderer.setAnimationLoop(()=>{if(recBusy)return;if(anim?.playing)applyAnim((performance.now()-anim.t)/1000);if(recHook)recHook.pre();ctl.update();renderer.render(scene,cam);if(recHook)recHook.post();});
 // vídeo do bolo girando (uma volta), quadrado, com fundo e nome, para catálogo e redes
+$('ai').addEventListener('change',()=>{if(lastSrc)load(lastSrc,{dia:$('dia').value,alt:$('alt').value,cBolo:$('cBolo').value,cBase:$('cBase').value,cam:$('cam').value,name:$('name').value,metal:$('metal').checked,moves,smoves,scl,sscl});});
+$('hdDl').addEventListener('click',async()=>{const msg=$('vidMsg');const nm=($('name').value||'bolo').toLowerCase().normalize('NFD').replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'')||'bolo';
+  let dl=null;try{dl=window.claude?await window.claude.use('downloads'):null}catch{}
+  const items=[[hdImgs[0],nm+'-bolo-1500.png'],[hdImgs[1],nm+'-topos-1500.png']].filter(x=>x[0]);
+  for(const [im,fn] of items){const W=1500,H=Math.round(im.naturalHeight*W/im.naturalWidth);const c=document.createElement('canvas');c.width=W;c.height=H;const g=c.getContext('2d');g.imageSmoothingQuality='high';g.drawImage(im,0,0,W,H);
+    const blob=await new Promise(r=>c.toBlob(r,'image/png'));
+    if(dl){try{await dl.save({filename:fn,data:blob});}catch(e){try{await dl.save({filename:fn,data:new Uint8Array(await blob.arrayBuffer())});}catch(e2){msg.textContent='O download foi cancelado.';return;}}}
+    else{const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=fn;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),60000);}}
+  msg.textContent='Imagens nítidas prontas: '+items.map(x=>x[1]).join(', ');});
 $('vid').addEventListener('click',async()=>{
   if(recHook||!A)return;const btn=$('vid'),msg=$('vidMsg');
   const S=1080,SS=window.__SS||2160,FPS=window.__FPS||60,NF=Math.round(FPS*(window.__SEC||9));
