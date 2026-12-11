@@ -237,7 +237,10 @@ function analyze(img,cover,hd){
     if(yf-yb>3)cols.push({nx,yf,yb,c:q});}
   let topCol=null,b=-1,yTopM=null;
   { let best=[];for(const c of cols){const m=cols.filter(o=>dist(o.c,c.c)<30);if(m.length>best.length)best=m;}
-    if(best.length>=8){ // borda da frente: yf = yTop + b*sqrt(1-nx²) (ajuste robusto)
+
+    // a cor do topo tem que aparecer de um lado ao outro do bolo (pés de um bicho sentado em cima seguem a borda, mas só no meio)
+    const span=best.length?Math.max(...best.map(o=>o.nx))-Math.min(...best.map(o=>o.nx)):0;
+    if(best.length>=8&&span>=1){ // borda da frente: yf = yTop + b*sqrt(1-nx²) (ajuste robusto)
       const S=best.map(o=>Math.sqrt(1-o.nx*o.nx)),sl=[];
       for(let i=0;i<best.length;i++)for(let j=i+1;j<best.length;j++)if(Math.abs(S[i]-S[j])>.05)sl.push((best[i].yf-best[j].yf)/(S[i]-S[j]));
       const bb=sl.length?med(sl):-1,yt=med(best.map((o,i)=>o.yf-bb*S[i]));
@@ -390,6 +393,19 @@ function analyze(img,cover,hd){
 }
 
 // ===== topos separados: cada peça da segunda imagem é achada no bolo pronto e entra inteira e nítida =====
+// descrição da peça para a busca (grade de cores, pontos)
+function pieceDesc(c2){const tw=c2.width,th=c2.height,dd=c2.getContext('2d',{willReadFrequently:true}).getImageData(0,0,tw,th).data;
+    // grade pequena para comparar (cor e transparência)
+    const G=40,grid=[];for(let v=0;v<G;v++)for(let u=0;u<G;u++){const x=Math.min(tw-1,Math.floor((u+.5)/G*tw)),y=Math.min(th-1,Math.floor((v+.5)/G*th)),o=(y*tw+x)*4;grid.push([dd[o],dd[o+1],dd[o+2],dd[o+3]/255]);}
+    const pts=[];for(let k=0;k<grid.length;k++)if(grid[k][3]>.7)pts.push({u:((k%G)+.5)/G,v:(((k/G)|0)+.5)/G,c:grid[k]});
+    // versão média de cada célula (para a busca grossa: listras finas viram a cor média)
+    const gridA=[];for(let v=0;v<G;v++)for(let u=0;u<G;u++){const xa=Math.floor(u/G*tw),xb=Math.max(xa+1,Math.floor((u+1)/G*tw)),ya=Math.floor(v/G*th),yb=Math.max(ya+1,Math.floor((v+1)/G*th));let s0=0,s1=0,s2=0,sa=0,n=0;
+      for(let y=ya;y<yb&&y<th;y++)for(let x=xa;x<xb&&x<tw;x++){const o=(y*tw+x)*4,a=dd[o+3]/255;n++;sa+=a;if(a>.5){s0+=dd[o];s1+=dd[o+1];s2+=dd[o+2];}}
+      const cnt=(()=>{let c=0;for(let y=ya;y<yb&&y<th;y++)for(let x=xa;x<xb&&x<tw;x++)if(dd[(y*tw+x)*4+3]>127)c++;return c})();
+      gridA.push(cnt?[s0/cnt,s1/cnt,s2/cnt,sa/n]:[0,0,0,sa/Math.max(1,n)]);}
+    const ptsC=[];for(let k=0;k<gridA.length;k++)if(gridA[k][3]>.7)ptsC.push({u:((k%G)+.5)/G,v:(((k/G)|0)+.5)/G,c:gridA[k]});
+    for(const L of [pts,ptsC])for(let k=L.length-1,sd=7;k>0;k--){sd=(sd*16807)%2147483647;const j=sd%(k+1);[L[k],L[j]]=[L[j],L[k]];}
+  return {data:dd,pw:tw,ph:th,G,grid,gridA,pts,ptsC};}
 function extractPieces(img,hd){
   const mx=Math.max(img.naturalWidth,img.naturalHeight),sc=Math.min(1600/mx,Math.max(1,(window.__UPS||1)/mx)); // folha pequena é ampliada com suavização: borda da peça sai lisa
   const w=Math.round(img.naturalWidth*sc),h=Math.round(img.naturalHeight*sc);
@@ -456,24 +472,14 @@ function extractPieces(img,hd){
     // recorta justo na peça
     const tw=ax1-ax0+1,th=ay1-ay0+1;const c2=document.createElement('canvas');c2.width=tw;c2.height=th;
     cg.putImageData(im,0,0);c2.getContext('2d').drawImage(c,ax0,ay0,tw,th,0,0,tw,th);
-    const dd=c2.getContext('2d').getImageData(0,0,tw,th).data;
-    // grade pequena para comparar (cor e transparência)
-    const G=40,grid=[];for(let v=0;v<G;v++)for(let u=0;u<G;u++){const x=Math.min(tw-1,Math.floor((u+.5)/G*tw)),y=Math.min(th-1,Math.floor((v+.5)/G*th)),o=(y*tw+x)*4;grid.push([dd[o],dd[o+1],dd[o+2],dd[o+3]/255]);}
-    const pts=[];for(let k=0;k<grid.length;k++)if(grid[k][3]>.7)pts.push({u:((k%G)+.5)/G,v:(((k/G)|0)+.5)/G,c:grid[k]});
-    // versão média de cada célula (para a busca grossa: listras finas viram a cor média)
-    const gridA=[];for(let v=0;v<G;v++)for(let u=0;u<G;u++){const xa=Math.floor(u/G*tw),xb=Math.max(xa+1,Math.floor((u+1)/G*tw)),ya=Math.floor(v/G*th),yb=Math.max(ya+1,Math.floor((v+1)/G*th));let s0=0,s1=0,s2=0,sa=0,n=0;
-      for(let y=ya;y<yb&&y<th;y++)for(let x=xa;x<xb&&x<tw;x++){const o=(y*tw+x)*4,a=dd[o+3]/255;n++;sa+=a;if(a>.5){s0+=dd[o];s1+=dd[o+1];s2+=dd[o+2];}}
-      const cnt=(()=>{let c=0;for(let y=ya;y<yb&&y<th;y++)for(let x=xa;x<xb&&x<tw;x++)if(dd[(y*tw+x)*4+3]>127)c++;return c})();
-      gridA.push(cnt?[s0/cnt,s1/cnt,s2/cnt,sa/n]:[0,0,0,sa/Math.max(1,n)]);}
-    const ptsC=[];for(let k=0;k<gridA.length;k++)if(gridA[k][3]>.7)ptsC.push({u:((k%G)+.5)/G,v:(((k/G)|0)+.5)/G,c:gridA[k]});
-    for(const L of [pts,ptsC])for(let k=L.length-1,sd=7;k>0;k--){sd=(sd*16807)%2147483647;const j=sd%(k+1);[L[k],L[j]]=[L[j],L[k]];}
+    const D0=pieceDesc(c2),dd=D0.data;
     // versão nítida (IA): mesma peça, desenho da imagem ampliada e contorno do recorte ampliado com suavidade
     let hdp=null;if(hd){const kx=hd.naturalWidth/w,ky=hd.naturalHeight/h,HW=Math.max(1,Math.round(tw*kx)),HH=Math.max(1,Math.round(th*ky));
       if(HW>tw*1.3){const hc=document.createElement('canvas');hc.width=HW;hc.height=HH;const hg=hc.getContext('2d',{willReadFrequently:true});hg.imageSmoothingQuality='high';
         hg.drawImage(c2,0,0,HW,HH);const ad=hg.getImageData(0,0,HW,HH).data;hg.clearRect(0,0,HW,HH);hg.drawImage(hd,(x0+ax0)*kx,(y0+ay0)*ky,tw*kx,th*ky,0,0,HW,HH);
         const im2=hg.getImageData(0,0,HW,HH),q=im2.data;for(let o=3;o<q.length;o+=4){const a=ad[o];q[o]=a<=0?0:Math.max(0,Math.min(255,(a-150)*2.6+150));if(q[o]<60){q[o-3]=ad[o-3];q[o-2]=ad[o-2];q[o-1]=ad[o-1];}}
         hg.putImageData(im2,0,0);hdp={c:hc,data:q,w:HW,h:HH};}}
-    out.push({c:c2,hd:hdp,data:dd,pw:tw,ph:th,G,grid,gridA,pts,ptsC,ox:x0+ax0,oy:y0+ay0,color:n?s.map(v=>v/n):null});});
+    out.push({...D0,c:c2,hd:hdp,ox:x0+ax0,oy:y0+ay0,color:n?s.map(v=>v/n):null});});
   out.sort((a,b)=>(a.oy-b.oy)||(a.ox-b.ox));out.forEach((p,k)=>p.num=k+1);
   return out;
 }
@@ -689,7 +695,7 @@ function describe(a){
   parts.push(n?`${n} ${n>1?'partes':'parte'} de arte na lateral`:'nada na lateral');
   parts.push(m?`${m} ${m>1?'topos espetados':'topo espetado'} em cima`:'nenhum topo em cima');
   let txt=parts.join(' · ')+'.';
-  const pi=a.pcsInfo;if(pi){txt+=pi.ok?` Topos separados: ${pi.ok} de ${pi.n} ${pi.n>1?'peças encaixadas':'peça encaixada'} no lugar.`:' Não consegui encaixar nenhuma peça da imagem dos topos; usei só a imagem do bolo.';
+  const pi=a.pcsInfo;if(pi){txt+=pi.ok?` Topos separados: ${pi.ok} de ${pi.n} ${pi.n>1?'peças encaixadas':'peça encaixada'} no lugar.`:(pi.few?` Só achei ${pi.few} de ${pi.n} peças da imagem dos topos no bolo (as outras estão em outro ângulo ou tamanho na montagem), então usei só a imagem do bolo.`:' Não consegui encaixar nenhuma peça da imagem dos topos; usei só a imagem do bolo.');
     if(pi.ok&&pi.miss.length)txt+=` Não achei no bolo: peça ${pi.miss.join(', ')} (contando de cima para baixo na imagem dos topos). Coloquei atrás, em cima do bolo, para você arrastar até o lugar certo.`;}
   $('diag').textContent=txt;
 }
@@ -723,7 +729,8 @@ window.__an=(i,c)=>analyze(i,c);function analyzeAll(img,pimg,hb,hp){
   const a=analyze(img,null,hb);if(!pimg)return a;
   const pieces=extractPieces(pimg,hp),ms=matchPieces(a._,pieces),pl=placePieces(a._,ms);
   const info={n:pieces.length,miss:ms.filter(m=>!m.ok).map(m=>m.pc.num).sort((x,y)=>x-y)};info.ok=info.n-info.miss.length;
-  if(!info.ok){a.pcsInfo=info;return a;}
+  // menos da metade das peças da folha aparece no bolo: a folha não bate com a montagem (peças giradas ou em outro tamanho); fica só o bolo
+  if(!info.ok||info.ok*2<info.n){info.ok=0;info.few=info.n-info.miss.length;a.pcsInfo=info;return a;}
   const a2=analyze(img,pl.cover,hb);
   // sobras do bolo que ficam em cima de uma peça encaixada são a mesma arte: saem
   const boxes=ms.filter(m=>m.ok).map(m=>[m.x0,m.y0,m.x1,m.y1]);
