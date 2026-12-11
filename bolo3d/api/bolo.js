@@ -23,6 +23,10 @@ export default async function handler(req, res) {
       const clean = {};
       for (const k of ['dia', 'alt', 'cBolo', 'cBase', 'cam', 'name']) if (p && p[k] != null) clean[k] = String(p[k]).slice(0, 80);
       clean.metal = !!(p && p.metal);
+      // ajustes das peças (mover, tamanho, girar): só números, chave = índice da peça
+      const num = v => (typeof v === 'number' && isFinite(v) ? Math.round(v * 1000) / 1000 : 0);
+      const map = (o, n) => { const r = {}; if (o && typeof o === 'object') for (const [k, v] of Object.entries(o).slice(0, 200)) { if (!/^\d{1,3}$/.test(k)) continue; r[k] = n ? (Array.isArray(v) ? v.slice(0, n).map(num) : null) : num(v); if (r[k] == null) delete r[k]; } return r; };
+      if (p) { clean.moves = map(p.moves, 3); clean.smoves = map(p.smoves, 2); for (const k of ['scl', 'sscl', 'rot', 'srot']) clean[k] = map(p[k], 0); }
       await put(`bolos/${id}.json`, JSON.stringify({ img, ...(pcs ? { pcs } : {}), p: clean, at: Date.now() }), {
         access: 'public', addRandomSuffix: false, contentType: 'application/json',
       });
