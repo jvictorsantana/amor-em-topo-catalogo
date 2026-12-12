@@ -356,6 +356,20 @@ body.natal .card .price{width:116px;height:116px;font-size:21px}body.natal .card
 nav{order:3;flex-basis:100%;justify-content:center;flex-wrap:wrap}.bar{row-gap:4px}.bar .btn{margin-left:auto}
 html{scroll-padding-top:124px}
 }
+/* monte seu kit */
+.monte{margin:36px auto 0;max-width:640px;background:var(--card);border:1px solid var(--line);border-radius:24px;padding:22px 18px}
+.monte h3{font-family:"Playfair Display",serif;font-size:24px;margin:4px 0 6px}.monte .center p{color:var(--soft);margin:0 0 14px}
+.mi{display:grid;grid-template-columns:1fr auto;gap:4px 12px;align-items:center;padding:12px 0;border-top:1px solid var(--line)}
+.mi b{font-size:16px}.mi small{grid-column:1;color:var(--soft);font-size:13.5px}
+.mi .st{grid-row:1/3;grid-column:2;display:flex;align-items:center;gap:6px}
+.mi .st button{width:38px;height:38px;border-radius:50%;border:1px solid var(--line);background:var(--bg2);color:var(--ink);font-size:20px;line-height:1;cursor:pointer}
+.mi .st output{min-width:30px;text-align:center;font-weight:700}
+.mi select{grid-row:1/3;grid-column:2;padding:8px;border-radius:12px;border:1px solid var(--line);background:var(--bg2);color:var(--ink);font:inherit;font-size:14px;max-width:200px}
+.mi .chk{grid-row:1/3;grid-column:2;width:26px;height:26px;accent-color:var(--rose)}
+.mtot{display:flex;flex-wrap:wrap;gap:12px;align-items:center;justify-content:space-between;border-top:2px solid var(--rose);padding-top:14px;margin-top:4px}
+.mtot small{display:block;color:var(--soft);font-size:13px}.mtot b{font-size:26px;color:var(--roseInk)}
+.mtot span{display:block;font-size:13.5px;color:var(--soft);max-width:330px}
+.mtot .btn[aria-disabled=true]{opacity:.5;pointer-events:none}
 </style>
 <script>window.va=window.va||function(){(window.vaq=window.vaq||[]).push(arguments)};</script>
 <script defer src="/_vercel/insights/script.js"></script>
@@ -501,6 +515,14 @@ html{scroll-padding-top:124px}
     <figure><img loading="lazy" src="img/kit_heroi.jpg" alt="Prévia do kit no tema Super-Herói"></figure>
   </div>
   <p class="save" style="text-align:center">Prévias ilustradas de três temas. Fazemos o kit no tema que você escolher.</p>
+  <div class="monte" id="monte">
+    <div class="center"><div class="kick">Monte seu kit</div>
+    <h3>Escolha só o que a sua festa precisa</h3>
+    <p>Marque os itens e as quantidades e veja o valor na hora. Tudo sai no mesmo tema, com o nome e a idade.</p></div>
+    <div class="mlist" id="mlist"></div>
+    <div class="mtot"><div><small>Total dos itens</small><b id="mtotal">R$ 0,00</b><span id="mnote"></span></div>
+    <a class="btn wa" id="mpedir" aria-disabled="true">Pedir no WhatsApp</a></div>
+  </div>
 </div></section>
 
 <section class="band alt" id="topos"><div class="in split topos">
@@ -718,6 +740,35 @@ document.addEventListener("click",async e=>{
   try{await navigator.clipboard.writeText(decodeURIComponent(b.dataset.copy));show("Descrição copiada")}
   catch(err){show("Não deu para copiar aqui")}
 });
+}
+{
+const M=[
+ {id:"band",n:"Bandeirolas",d:"13 x 15 cm, já no cordão · mínimo 6",p:2.00,min:6,max:40,t:"step"},
+ {id:"chap",n:"Chapeuzinhos",d:"Com elástico · mínimo 6",p:4.50,min:6,max:50,t:"step"},
+ {id:"disp",n:"Displays de mesa",d:"15 cm, com pezinho para ficar em pé",p:3.50,min:1,max:10,t:"step"},
+ {id:"post",n:"Pôster A4",d:"Papel fotográfico, com nome e idade",p:5.90,min:1,max:5,t:"step"},
+ {id:"topp",n:"Toppers para docinhos",d:"Redondos, para brigadeiros e doces finos",t:"sel",o:[["Não quero",0],["30 un. 3 cm",17.90],["30 un. 4 cm",20.90],["50 un. 3 cm",20.90],["50 un. 4 cm",23.90],["100 un. 3 cm",23.90],["100 un. 4 cm",29.90]]},
+ {id:"topo",n:"Topo de bolo",d:"A partir de R$ 24,90 · valor fechado no WhatsApp conforme o modelo",t:"chk"}];
+const brl=v=>v.toLocaleString("pt-BR",{style:"currency",currency:"BRL"});
+const q={};const L=document.getElementById("mlist");
+L.innerHTML=M.map(m=>`<div class="mi" data-id="${m.id}"><b>${m.n}${m.p?` · ${brl(m.p)} cada`:""}</b><small>${m.d}</small>${
+ m.t=="step"?`<div class="st"><button type="button" data-d="-1" aria-label="Menos ${m.n}">−</button><output aria-live="polite">0</output><button type="button" data-d="1" aria-label="Mais ${m.n}">+</button></div>`:
+ m.t=="sel"?`<select aria-label="${m.n}">${m.o.map(([t,v],i)=>`<option value="${i}">${t}${v?` · ${brl(v)}`:""}</option>`).join("")}</select>`:
+ `<input class="chk" type="checkbox" aria-label="Quero ${m.n}">`}</div>`).join("");
+M.forEach(m=>q[m.id]=0);
+const upd=()=>{let tot=0,lin=[];
+ M.forEach(m=>{const v=q[m.id];if(!v)return;
+  if(m.t=="step"){tot+=v*m.p;lin.push(`• ${v} ${m.n.toLowerCase().replace("a4","A4")} (${brl(v*m.p)})`)}
+  else if(m.t=="sel"){const [t,pr]=m.o[v];tot+=pr;lin.push(`• ${m.n}: ${t} (${brl(pr)})`)}
+  else lin.push(`• ${m.n} (valor a combinar)`)});
+ document.getElementById("mtotal").textContent=brl(tot);
+ document.getElementById("mnote").textContent=(q.topo?"+ topo de bolo, a partir de R$ 24,90. ":"")+(q.band>=8&&q.disp>=2&&q.post>=1&&q.topo?"Dica: o Kit Festa pronto sai mais em conta!":"");
+ const a=document.getElementById("mpedir");a.setAttribute("aria-disabled",lin.length?"false":"true");
+ a.href=WA+encodeURIComponent(`Olá! Montei meu kit no catálogo:\n${lin.join("\n")}\nTotal dos itens: ${brl(tot)}${q.topo?" + topo de bolo":""}\nTema, nome e idade: `)};
+L.addEventListener("click",e=>{const b=e.target.closest(".st button");if(!b)return;const id=b.closest(".mi").dataset.id,m=M.find(x=>x.id==id);
+ let v=q[id]+(+b.dataset.d);if(v>0&&v<m.min)v=b.dataset.d>0?m.min:0;v=Math.max(0,Math.min(m.max,v));q[id]=v;b.parentNode.querySelector("output").textContent=v;upd()});
+L.addEventListener("change",e=>{const id=e.target.closest(".mi").dataset.id;q[id]=e.target.type=="checkbox"?(e.target.checked?1:0):+e.target.value;upd()});
+upd();
 }
 </script>
 </body>
