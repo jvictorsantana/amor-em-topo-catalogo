@@ -80,6 +80,7 @@ nav a:hover,nav a:focus-visible{background:var(--bg2)}
 @media(max-width:700px){.stackpics{grid-template-columns:1fr 1fr!important}.stackpics figure{aspect-ratio:4/5}}
 .boxslider{margin:0;border-radius:24px;overflow:hidden;aspect-ratio:1;position:relative;background:#fff6ee}
 .boxslider .slide img{object-fit:contain}
+.slide video{width:100%;height:100%;display:block;object-fit:contain;background:#f6e2e6}
 .boxslider .dots button{background:#a02c5455}.boxslider .dots button[aria-current=true]{background:var(--rose)}
 .ptab{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:16px 18px;margin-top:14px}
 .ph{display:flex;align-items:center;gap:10px;flex-wrap:wrap}.ph b{font-weight:600;font-size:17px}
@@ -658,6 +659,15 @@ html{scroll-padding-top:124px}
 const WA="https://wa.me/5573991378081?text=";
 {
 const slides=[["hero.jpg","Bailarina 3D em camadas","Topo de bailarina montado com arco de flores, idade e nome"],
+ ["3d/v3d_aurora-stich.mp4","Projeto 3D: Aurora • Stitch","Vídeo do bolo em 3D com topo e apliques do tema Stitch"],
+ ["3d/v3d_bernardo-star-wars.mp4","Projeto 3D: Bernardo • Star Wars","Vídeo do bolo em 3D com topo e apliques do tema Star Wars"],
+ ["3d/v3d_bryan-felipe-dino.mp4","Projeto 3D: Bryan Felipe • Dinossauros","Vídeo do bolo em 3D com topo e apliques do tema Dinossauros"],
+ ["3d/v3d_eliza-minnie.mp4","Projeto 3D: Eliza • Minnie","Vídeo do bolo em 3D com topo e apliques do tema Minnie"],
+ ["3d/v3d_miguel-patrulha-canina.mp4","Projeto 3D: Miguel • Patrulha Canina","Vídeo do bolo em 3D com topo e apliques do tema Patrulha Canina"],
+ ["3d/v3d_ri-van-natal.mp4","Projeto 3D: Rívan • Natal","Vídeo do bolo em 3D com topo e apliques do tema Natal"],
+ ["3d/v3d_bryan-felipe-girafa.mp4","Projeto 3D: Bryan Felipe • Girafinha","Vídeo do bolo em 3D com topo e apliques do tema Girafinha"],
+ ["3d/v3d_miguel-simba.mp4","Projeto 3D: Miguel • Simba","Vídeo do bolo em 3D com topo e apliques do tema Simba"],
+ ["3d/v3d_ursinhos.mp4","Projeto 3D: Ursinhos • chá revelação","Vídeo do bolo em 3D com topo e apliques do tema chá revelação"],
  ["s_bailarina_pecas.jpg","Bailarina: peça por peça","Peças da bailarina recortadas antes da montagem"],
  ["topo_pix.jpg","Não quero presente, quero Pix","Topo com letreiro dourado e QR Code do Pix"],
  ["s_pix.jpg","Topo Pix com dourado metalizado","Topo Pix visto de frente"],
@@ -667,7 +677,9 @@ const slides=[["hero.jpg","Bailarina 3D em camadas","Topo de bailarina montado c
  ["s_heroi_pecas.jpg","Tema herói, camada por camada","Peças do topo de herói com prédios vazados e teias"],
  ["s_heroi_embalado.jpg","Do projeto ao pacote","Topo de herói montado dentro da embalagem"]];
 function slider(root,tr,dots,slides,cap){
-tr.innerHTML=slides.map(([f,c,a])=>`<figure class="slide"><img loading="lazy" src="img/${f}" alt="${a}">${cap?`<figcaption>${c}</figcaption>`:""}</figure>`).join("");
+tr.innerHTML=slides.map(([f,c,a])=>`<figure class="slide">${f.endsWith(".mp4")?`<video muted loop playsinline preload="none" poster="img/${f.replace(".mp4",".jpg")}" aria-label="${a}"><source src="img/${f}" type="video/mp4"></video>`:`<img loading="lazy" src="img/${f}" alt="${a}">`}${cap?`<figcaption>${c}</figcaption>`:""}</figure>`).join("");
+const vs=tr.querySelectorAll("video");
+if(vs.length&&"IntersectionObserver" in window){const io=new IntersectionObserver(es=>es.forEach(e=>{const v=e.target;if(e.isIntersecting&&e.intersectionRatio>.6&&!matchMedia("(prefers-reduced-motion:reduce)").matches){v.play().catch(()=>{})}else v.pause()}),{root:tr,threshold:[0,.6,1]});vs.forEach(v=>io.observe(v))}
 dots.innerHTML=slides.map((x,i)=>`<button type="button" aria-label="Ver ${i+1}"></button>`).join("");
 const go=i=>{const n=slides.length;i=(i+n)%n;tr.scrollTo({left:i*tr.clientWidth,behavior:matchMedia("(prefers-reduced-motion:reduce)").matches?"auto":"smooth"})};
 const cur=()=>Math.round(tr.scrollLeft/tr.clientWidth);
