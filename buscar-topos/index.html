@@ -1,0 +1,377 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>Buscar Topos · Silhouette</title>
+<style>
+  :root { --rosa:#fdecf3; --vinho:#96285a; --texto:#3b2a30; --leve:#8a7a80; --borda:#f1d6e2; }
+  * { box-sizing:border-box }
+  body { margin:0; font-family:"Segoe UI",system-ui,-apple-system,Roboto,sans-serif; color:var(--texto); background:#fff; font-size:16px }
+  header { background:var(--rosa); padding:14px 18px 12px; position:sticky; top:0; z-index:5; border-bottom:1px solid var(--borda) }
+  .linha { display:flex; gap:10px; align-items:center; flex-wrap:wrap }
+  h1 { font-size:19px; margin:0 0 8px; color:var(--vinho) }
+  #q { font-size:20px; padding:9px 12px; border:1px solid #e3b8cb; border-radius:10px; flex:1 1 320px; min-width:0; max-width:620px }
+  button, select { font:inherit; border:1px solid #e3b8cb; background:#fff; color:var(--texto); border-radius:10px; padding:9px 14px; cursor:pointer }
+  button.prim { background:var(--vinho); color:#fff; border-color:var(--vinho) }
+  button:disabled { opacity:.5; cursor:default }
+  #status { color:var(--vinho); font-size:14px; margin-top:8px; min-height:18px }
+  #pastas { display:flex; gap:6px; flex-wrap:wrap; margin-top:8px }
+  #pastas button { padding:4px 10px; font-size:13px; border-radius:999px }
+  #pastas button.on { background:var(--vinho); color:#fff; border-color:var(--vinho) }
+  main { padding:16px 18px 60px }
+  #grade { display:grid; grid-template-columns:repeat(auto-fill,minmax(170px,1fr)); gap:14px }
+  .card { border:1px solid var(--borda); border-radius:12px; padding:8px; cursor:pointer; background:#fff; text-align:center; transition:box-shadow .15s }
+  .card:hover { box-shadow:0 3px 14px rgba(150,40,90,.15) }
+  .card img, .card .semimg { width:100%; aspect-ratio:1; object-fit:contain; display:block; background:#fafafa; border-radius:8px }
+  .card .semimg { display:flex; align-items:center; justify-content:center; color:#c9b; font-size:13px }
+  .card .nome { font-size:14px; margin-top:6px; line-height:1.25; word-break:break-word }
+  .card .pasta { font-size:12px; color:var(--leve); margin-top:2px }
+  .selo { display:inline-block; font-size:11px; background:#e8f6ee; color:#26734d; border-radius:6px; padding:1px 6px; margin-top:4px }
+  #fundo { position:fixed; inset:0; background:rgba(40,20,30,.45); display:none; align-items:center; justify-content:center; z-index:20; padding:14px }
+  #modal { background:#fff; border-radius:14px; max-width:760px; width:100%; max-height:92vh; overflow:auto; padding:18px }
+  #modal img { width:100%; max-height:52vh; object-fit:contain; background:#fafafa; border-radius:10px }
+  #modal h2 { margin:10px 0 4px; font-size:20px }
+  .leve { color:var(--leve); font-size:14px }
+  textarea, input[type=text], input[type=password] { font:inherit; width:100%; border:1px solid #e3b8cb; border-radius:10px; padding:8px 10px }
+  .acoes { display:flex; gap:8px; flex-wrap:wrap; margin-top:12px }
+  #login { max-width:380px; margin:12vh auto; padding:24px; border:1px solid var(--borda); border-radius:14px; text-align:center }
+  #painel { border:1px solid var(--borda); border-radius:12px; padding:14px; margin-bottom:16px; background:#fffafc; display:none }
+  .barra { height:10px; background:#f3dbe6; border-radius:6px; overflow:hidden; margin:10px 0 4px }
+  .barra div { height:100%; width:0; background:var(--vinho); transition:width .2s }
+  .dica { font-size:13px; color:var(--leve) }
+  a { color:var(--vinho) }
+</style>
+</head>
+<body>
+
+<div id="login" style="display:none">
+  <h1>Buscar Topos</h1>
+  <p class="leve">Digite a senha do ateliê</p>
+  <form id="fLogin"><input type="password" id="senha" autocomplete="current-password"><br><br>
+  <button class="prim" type="submit">Entrar</button></form>
+  <p id="loginErro" style="color:#b0003a"></p>
+</div>
+
+<div id="app" style="display:none">
+<header>
+  <h1>Qual tema você procura?</h1>
+  <div class="linha">
+    <input id="q" type="search" placeholder="ex.: minnie, safari, rosa menina, maya helena" autocomplete="off">
+    <button id="btTodos">Mostrar todos</button>
+    <select id="ordem" title="Ordem"><option value="az">A a Z</option><option value="novos">Mais novos</option></select>
+    <button id="btPainel">Atualizar arquivos</button>
+  </div>
+  <div id="pastas"></div>
+  <div id="status"></div>
+</header>
+<main>
+  <section id="painel">
+    <b>Atualizar o catálogo a partir do computador</b>
+    <p class="dica">No computador, escolha a pasta <b>Silhouette - Meus Arquivos</b>. O site lê as etiquetas do catalogo.txt,
+      tira a miniatura de dentro de cada arquivo .studio3 e só envia o que é novo ou mudou.</p>
+    <label><input type="checkbox" id="envArq"> Enviar também os arquivos .studio3 (para baixar de qualquer lugar)</label>
+    <div class="acoes">
+      <label class="prim" style="display:inline-block"><button class="prim" id="btPasta" type="button">Escolher a pasta…</button></label>
+      <input type="file" id="inPasta" webkitdirectory directory multiple style="display:none">
+      <button id="btUm" type="button">Adicionar um arquivo…</button>
+      <input type="file" id="inUm" accept=".studio3,.studio" style="display:none">
+      <button id="btFechar" type="button">Fechar</button>
+    </div>
+    <div class="barra"><div id="bar"></div></div>
+    <div id="prog" class="dica"></div>
+  </section>
+  <div id="grade"></div>
+</main>
+</div>
+
+<div id="fundo"><div id="modal"></div></div>
+
+<script type="module">
+import { upload } from 'https://cdn.jsdelivr.net/npm/@vercel/blob@2.9.0/dist/client.js/+esm';
+
+let SENHA = localStorage.getItem('bt_senha') || '';
+let cat = { itens: [] };
+let pastaSel = '';
+const $ = s => document.querySelector(s);
+
+// ---------- busca (mesma regra do programa do Windows) ----------
+function normalizar(s) {
+  const d = (s || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '');
+  return ' ' + d.replace(/[^\p{L}\p{N}]/gu, ' ').replace(/ +/g, ' ').trim() + ' ';
+}
+function distancia(a, b) {
+  const d = Array.from({ length: a.length + 1 }, () => new Array(b.length + 1).fill(0));
+  for (let i = 0; i <= a.length; i++) d[i][0] = i;
+  for (let j = 0; j <= b.length; j++) d[0][j] = j;
+  for (let i = 1; i <= a.length; i++) for (let j = 1; j <= b.length; j++) {
+    d[i][j] = Math.min(d[i-1][j] + 1, d[i][j-1] + 1, d[i-1][j-1] + (a[i-1] === b[j-1] ? 0 : 1));
+    if (i > 1 && j > 1 && a[i-1] === b[j-2] && a[i-2] === b[j-1]) d[i][j] = Math.min(d[i][j], d[i-2][j-2] + 1);
+  }
+  return d[a.length][b.length];
+}
+function bate(p, texto, termos, aprox) {
+  if (texto.includes(p)) return true;
+  if (!aprox || p.length < 4) return false;
+  const tol = p.length >= 6 ? 2 : 1;
+  for (const t of termos) {
+    if (Math.abs(t.length - p.length) <= tol && distancia(p, t) <= tol) return true;
+    if (t.length > p.length && p.length >= 5 && distancia(p, t.slice(0, p.length)) <= 1) return true;
+  }
+  return false;
+}
+function prepara(it) {
+  const t = normalizar(`${it.nome} ${it.rel} ${it.tags || ''}`);
+  it._texto = t; it._termos = t.trim().split(' ');
+}
+function buscar(itens, consulta) {
+  const palavras = normalizar(consulta).trim().split(' ').filter(Boolean);
+  if (!palavras.length) return itens;
+  for (const aprox of [false, true]) {
+    const r = itens.filter(it => palavras.every(p => bate(p, it._texto, it._termos, aprox)));
+    if (r.length) return r;
+  }
+  return [];
+}
+
+// ---------- servidor ----------
+async function api(caminho, opt = {}) {
+  const r = await fetch(caminho, { ...opt, headers: { 'x-senha': SENHA, 'content-type': 'application/json', ...(opt.headers || {}) } });
+  if (r.status === 401) { sair(); throw new Error('senha'); }
+  if (!r.ok) throw new Error('Erro ' + r.status);
+  return r.json();
+}
+async function carregar() {
+  cat = await api('/api/catalogo');
+  cat.itens = cat.itens || [];
+  cat.itens.forEach(prepara);
+  montarPastas(); mostrar();
+}
+async function salvar() {
+  const limpo = { itens: cat.itens.map(({ _texto, _termos, ...r }) => r) };
+  await api('/api/catalogo', { method: 'PUT', body: JSON.stringify(limpo) });
+}
+function sair() { localStorage.removeItem('bt_senha'); SENHA = ''; $('#app').style.display = 'none'; $('#login').style.display = 'block'; }
+
+// ---------- tela ----------
+const pastaDe = it => it.rel.includes('/') ? it.rel.slice(0, it.rel.lastIndexOf('/')) : '';
+const pastaTopo = it => it.rel.includes('/') ? it.rel.split('/')[0] : '(soltos)';
+function esc(s) { return String(s ?? '').replace(/[&<>"']/g, c => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[c])); }
+
+function montarPastas() {
+  const ps = [...new Set(cat.itens.map(pastaTopo))].sort((a, b) => a.localeCompare(b, 'pt'));
+  $('#pastas').innerHTML = ['<button data-p="" class="' + (pastaSel ? '' : 'on') + '">Todas</button>']
+    .concat(ps.map(p => `<button data-p="${esc(p)}" class="${p === pastaSel ? 'on' : ''}">${esc(p.replace(/^\d+ /, ''))}</button>`)).join('');
+}
+$('#pastas').onclick = e => { const b = e.target.closest('button'); if (!b) return; pastaSel = b.dataset.p; montarPastas(); mostrar(); };
+
+let ultimos = [];
+function mostrar() {
+  const q = $('#q').value.trim();
+  let base = pastaSel ? cat.itens.filter(it => pastaTopo(it) === pastaSel) : cat.itens;
+  let r = buscar(base, q);
+  r = [...r].sort($('#ordem').value === 'novos' ? (a, b) => (b.data || 0) - (a.data || 0) : (a, b) => a.rel.localeCompare(b.rel, 'pt'));
+  ultimos = r;
+  $('#grade').innerHTML = r.map((it, i) => `
+    <div class="card" data-i="${i}" title="${esc(it.rel + (it.tags ? '\nTags: ' + it.tags : ''))}">
+      ${it.mini ? `<img loading="lazy" src="${esc(it.mini)}" alt="">` : '<div class="semimg">sem miniatura</div>'}
+      <div class="nome">${esc(it.nome)}</div>
+      <div class="pasta">${esc(pastaDe(it).replace(/^\d+ /, ''))}</div>
+      ${it.arquivo ? '<span class="selo">para baixar</span>' : ''}
+    </div>`).join('');
+  const total = cat.itens.length;
+  if (!total) $('#status').textContent = 'O catálogo está vazio. Clique em "Atualizar arquivos" no computador para enviar a pasta do Silhouette.';
+  else if (!q) $('#status').textContent = `${r.length} de ${total} arquivos.`;
+  else if (!r.length) $('#status').textContent = `Ainda não temos o tema '${q}'.`;
+  else $('#status').textContent = `${r.length} resultado(s) para '${q}'.`;
+}
+let timer; $('#q').oninput = () => { clearTimeout(timer); timer = setTimeout(mostrar, 200); };
+$('#q').onkeydown = e => { if (e.key === 'Enter') { clearTimeout(timer); mostrar(); if (ultimos.length === 1) abrir(ultimos[0]); } };
+$('#btTodos').onclick = () => { $('#q').value = ''; pastaSel = ''; montarPastas(); mostrar(); };
+$('#ordem').onchange = mostrar;
+$('#grade').onclick = e => { const c = e.target.closest('.card'); if (c) abrir(ultimos[+c.dataset.i]); };
+
+function abrir(it) {
+  const caminhoPC = 'Área de Trabalho\\Silhouette - Meus Arquivos\\' + it.rel.replaceAll('/', '\\');
+  $('#modal').innerHTML = `
+    ${it.mini ? `<img src="${esc(it.prev || it.mini)}" alt="">` : ''}
+    <h2>${esc(it.nome)}</h2>
+    <div class="leve">No computador: ${esc(caminhoPC)}</div>
+    <p style="margin:12px 0 4px"><b>Etiquetas</b> <span class="dica">(separadas por vírgula; ajudam a achar na busca)</span></p>
+    <textarea id="tg" rows="2">${esc(it.tags || '')}</textarea>
+    <div class="acoes">
+      ${it.arquivo ? `<a href="${esc(it.arquivo)}?download=1" download="${esc(it.nome)}.studio3"><button class="prim" type="button">Baixar arquivo do Silhouette</button></a>` : '<span class="dica" style="align-self:center">O arquivo está só no computador.</span>'}
+      <button id="btCopiar" type="button">Copiar caminho</button>
+      <button id="btSalvaTg" type="button">Salvar etiquetas</button>
+      <button id="btTirar" type="button">Tirar do catálogo</button>
+      <button id="btX" type="button">Fechar</button>
+    </div>`;
+  $('#fundo').style.display = 'flex';
+  $('#btX').onclick = fechar;
+  $('#btCopiar').onclick = async () => { await navigator.clipboard.writeText(caminhoPC); $('#btCopiar').textContent = 'Copiado!'; };
+  $('#btSalvaTg').onclick = async () => {
+    it.tags = $('#tg').value.replace(/\s+/g, ' ').trim(); it.tagsSite = true; prepara(it);
+    $('#btSalvaTg').disabled = true; await salvar(); $('#btSalvaTg').textContent = 'Salvo!'; mostrar();
+  };
+  $('#btTirar').onclick = async () => {
+    if (!confirm('Tirar "' + it.nome + '" do catálogo do site? (o arquivo no computador não é apagado)')) return;
+    cat.itens = cat.itens.filter(x => x !== it); await salvar();
+    await api('/api/apagar', { method: 'POST', body: JSON.stringify({ urls: [it.mini, it.prev, it.arquivo].filter(Boolean) }) });
+    fechar(); montarPastas(); mostrar();
+  };
+}
+function fechar() { $('#fundo').style.display = 'none'; }
+$('#fundo').onclick = e => { if (e.target.id === 'fundo') fechar(); };
+document.addEventListener('keydown', e => { if (e.key === 'Escape') fechar(); });
+
+// ---------- miniatura de dentro do .studio3 ----------
+async function previa(file) {
+  const b = new Uint8Array(await file.arrayBuffer());
+  const pngs = [];
+  for (let i = 0; i < b.length - 24; i++) {
+    if (b[i] === 0x89 && b[i+1] === 0x50 && b[i+2] === 0x4E && b[i+3] === 0x47 && b[i+4] === 0x0D && b[i+5] === 0x0A) {
+      const w = (b[i+16]<<24|b[i+17]<<16|b[i+18]<<8|b[i+19])>>>0, h = (b[i+20]<<24|b[i+21]<<16|b[i+22]<<8|b[i+23])>>>0;
+      let j = i + 8; // anda pelos blocos até o IEND
+      while (j + 8 <= b.length) {
+        const len = (b[j]<<24|b[j+1]<<16|b[j+2]<<8|b[j+3])>>>0;
+        const tipo = String.fromCharCode(b[j+4], b[j+5], b[j+6], b[j+7]);
+        j += 12 + len; if (tipo === 'IEND') break;
+      }
+      pngs.push({ ini: i, fim: j, w, h }); i = j - 1;
+    }
+  }
+  if (!pngs.length) return null;
+  const p = pngs.find(x => x.w === 512 && x.h === 512) || pngs[pngs.length - 1]; // o Silhouette guarda a prévia em 512x512
+  const bmp = await createImageBitmap(new Blob([b.subarray(p.ini, p.fim)], { type: 'image/png' }));
+  // recorta a sobra transparente
+  const c = document.createElement('canvas'); c.width = bmp.width; c.height = bmp.height;
+  const g = c.getContext('2d'); g.drawImage(bmp, 0, 0);
+  const px = g.getImageData(0, 0, c.width, c.height).data;
+  let x0 = c.width, y0 = c.height, x1 = -1, y1 = -1;
+  for (let y = 0; y < c.height; y++) for (let x = 0; x < c.width; x++) if (px[(y * c.width + x) * 4 + 3] > 8) {
+    if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y;
+  }
+  if (x1 < 0) { x0 = 0; y0 = 0; x1 = c.width - 1; y1 = c.height - 1; }
+  const tam = async lado => {
+    const w = x1 - x0 + 1, h = y1 - y0 + 1, pad = Math.round(lado * 0.04), esc = Math.min((lado - 2*pad) / w, (lado - 2*pad) / h, 3);
+    const o = document.createElement('canvas'); o.width = lado; o.height = lado;
+    const og = o.getContext('2d'); og.fillStyle = '#fff'; og.fillRect(0, 0, lado, lado);
+    og.imageSmoothingQuality = 'high';
+    og.drawImage(c, x0, y0, w, h, (lado - w*esc)/2, (lado - h*esc)/2, w*esc, h*esc);
+    return await new Promise(r => o.toBlob(r, 'image/webp', 0.86));
+  };
+  return { mini: await tam(320), prev: await tam(900) };
+}
+
+// ---------- enviar ----------
+const ehArquivo = n => /\.studio3?$/i.test(n);
+function lerTags(txt) {
+  const m = {};
+  txt.replace(/^﻿/, '').split(/\r?\n/).slice(1).forEach(l => {
+    const k = l.indexOf('|'); if (k > 0) m[l.slice(0, k).trim().replaceAll('\\', '/')] = l.slice(k + 1).trim();
+  });
+  return m;
+}
+function tagsExtras(rel) { return /Kit Dia das M/i.test(rel) ? 'dia das mães, mães, kit' : ''; }
+function juntaTags(...ls) { return [...new Set(ls.join(',').split(',').map(s => s.trim()).filter(Boolean))].join(', '); }
+const subir = (nome, corpo, tipo, onUploadProgress) =>
+  upload(nome, corpo, { access: 'public', handleUploadUrl: '/api/upload', headers: { 'x-senha': SENHA }, contentType: tipo, multipart: corpo.size > 8e6, onUploadProgress });
+function seguro(s) { return s.normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^\w.-]+/g, '-').slice(-80); }
+
+async function processar(arquivos, tagsTxt, { removerAusentes }) {
+  const envArq = $('#envArq').checked;
+  const tags = tagsTxt ? lerTags(tagsTxt) : {};
+  const porRel = new Map(cat.itens.map(it => [it.rel, it]));
+  const vistos = new Set(); let novos = 0, mudados = 0, iguais = 0, falhas = 0, feito = 0;
+  const antigos = [];
+  for (const { file, rel } of arquivos) {
+    vistos.add(rel);
+    const nome = rel.split('/').pop().replace(/\.studio3?$/i, '');
+    let it = porRel.get(rel);
+    const tg = juntaTags(tags[rel] || '', tagsExtras(rel));
+    const igual = it && it.tamanho === file.size && it.data === file.lastModified && (!envArq || it.arquivo);
+    $('#prog').textContent = `${feito + 1} de ${arquivos.length}: ${nome}`;
+    if (igual) {
+      if (!it.tagsSite && tg && tg !== it.tags) { it.tags = tg; prepara(it); }
+      iguais++;
+    } else {
+      try {
+        const pv = await previa(file);
+        const reg = { rel, nome, tags: it?.tagsSite ? it.tags : (tg || it?.tags || ''), tagsSite: it?.tagsSite || false, tamanho: file.size, data: file.lastModified };
+        if (pv) {
+          reg.mini = (await subir('mini/' + seguro(nome) + '.webp', pv.mini, 'image/webp')).url;
+          reg.prev = (await subir('mini/' + seguro(nome) + '-g.webp', pv.prev, 'image/webp')).url;
+        }
+        if (envArq) {
+          reg.arquivo = (await subir('arq/' + seguro(nome) + '.studio3', file, 'application/octet-stream', e => {
+            $('#prog').textContent = `${feito + 1} de ${arquivos.length}: ${nome} (enviando ${Math.round(e.percentage)}%)`;
+          })).url;
+        } else if (it?.arquivo && it.tamanho === file.size && it.data === file.lastModified) reg.arquivo = it.arquivo;
+        if (it) { antigos.push(...[it.mini, it.prev].filter(u => u && u !== reg.mini && u !== reg.prev)); if (it.arquivo && it.arquivo !== reg.arquivo) antigos.push(it.arquivo); }
+        prepara(reg);
+        if (it) { Object.assign(it, reg); mudados++; } else { cat.itens.push(reg); porRel.set(rel, reg); novos++; }
+      } catch (e) { console.error(rel, e); falhas++; }
+    }
+    feito++;
+    $('#bar').style.width = Math.round(feito / arquivos.length * 100) + '%';
+    if ((novos + mudados) % 10 === 0 && (novos + mudados)) await salvar();
+  }
+  let removidos = 0;
+  if (removerAusentes) {
+    const fora = cat.itens.filter(it => !vistos.has(it.rel));
+    if (fora.length && confirm(`${fora.length} arquivo(s) do site não estão mais nessa pasta. Tirar do catálogo do site?\n\n` + fora.slice(0, 15).map(i => '• ' + i.rel).join('\n'))) {
+      cat.itens = cat.itens.filter(it => vistos.has(it.rel)); removidos = fora.length;
+      fora.forEach(it => antigos.push(...[it.mini, it.prev, it.arquivo].filter(Boolean)));
+    }
+  }
+  await salvar();
+  if (antigos.length) await api('/api/apagar', { method: 'POST', body: JSON.stringify({ urls: antigos }) }).catch(() => {});
+  $('#prog').textContent = `Pronto: ${novos} novo(s), ${mudados} atualizado(s), ${iguais} sem mudança` + (removidos ? `, ${removidos} tirado(s)` : '') + (falhas ? `, ${falhas} com erro (tente de novo)` : '') + '.';
+  montarPastas(); mostrar();
+}
+
+$('#btPainel').onclick = () => { $('#painel').style.display = 'block'; };
+$('#btFechar').onclick = () => { $('#painel').style.display = 'none'; };
+$('#btPasta').onclick = () => $('#inPasta').click();
+$('#btUm').onclick = () => $('#inUm').click();
+$('#inPasta').onchange = async e => {
+  const fs = [...e.target.files]; e.target.value = '';
+  if (!fs.length) return;
+  const raiz = fs[0].webkitRelativePath.split('/')[0] + '/';
+  const rel = f => f.webkitRelativePath.slice(raiz.length);
+  const catf = fs.find(f => /(^|\/)_sistema\/catalogo\.txt$/i.test(rel(f)));
+  const arqs = fs.filter(f => ehArquivo(f.name) && !/^_sistema\//.test(rel(f))).map(f => ({ file: f, rel: rel(f) }));
+  if (!arqs.length) { alert('Não achei arquivos .studio3 nessa pasta.'); return; }
+  $('#btPasta').disabled = $('#btUm').disabled = true;
+  try { await processar(arqs, catf ? await catf.text() : '', { removerAusentes: true }); }
+  finally { $('#btPasta').disabled = $('#btUm').disabled = false; }
+};
+$('#inUm').onchange = async e => {
+  const f = e.target.files[0]; e.target.value = ''; if (!f) return;
+  const pasta = prompt('Em qual pasta ele fica? (ex.: 01 Personagens e Desenhos)  Deixe em branco se não souber.', pastaSel || '');
+  if (pasta === null) return;
+  const tg = prompt('Etiquetas (separadas por vírgula), ex.: minnie, rosa, menina, 2 anos', '') || '';
+  const rel = (pasta.trim() ? pasta.trim().replace(/[\\/]+$/, '') + '/' : '') + f.name;
+  $('#btPasta').disabled = $('#btUm').disabled = true;
+  try {
+    await processar([{ file: f, rel }], '', { removerAusentes: false });
+    const it = cat.itens.find(x => x.rel === rel);
+    if (it && tg.trim()) { it.tags = juntaTags(it.tags, tg); it.tagsSite = true; prepara(it); await salvar(); mostrar(); }
+  } finally { $('#btPasta').disabled = $('#btUm').disabled = false; }
+};
+
+// ---------- entrar ----------
+$('#fLogin').onsubmit = async e => {
+  e.preventDefault(); SENHA = $('#senha').value.trim(); $('#loginErro').textContent = '';
+  try { await iniciar(); localStorage.setItem('bt_senha', SENHA); }
+  catch { $('#loginErro').textContent = 'Senha não confere.'; }
+};
+async function iniciar() {
+  await carregar();
+  $('#login').style.display = 'none'; $('#app').style.display = 'block'; $('#q').focus();
+}
+if (SENHA) iniciar().catch(() => sair()); else sair();
+</script>
+</body>
+</html>
