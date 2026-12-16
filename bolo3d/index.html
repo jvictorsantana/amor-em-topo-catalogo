@@ -307,7 +307,7 @@ function analyze(img,cover,hd){
   const near2=(dd,x,y,c)=>{for(const [dx,dy] of [[2,0],[-2,0],[0,2],[0,-2],[2,2],[-2,-2],[2,-2],[-2,2],[4,0],[-4,0],[0,4],[0,-4],[6,0],[-6,0],[0,6],[0,-6]]){const xx=x+dx,yy=y+dy;if(xx<0||yy<0||xx>=w||yy>=h)continue;const o=(yy*w+xx)*4;if(Math.hypot(dd[o]-c[0],dd[o+1]-c[1],dd[o+2]-c[2])<20)return true;}return false;};
   // só na divisa entre duas cores lisas (bolo/base/fundo): cinza de uma arte no meio do bolo continua arte
   const edgeMix=(p,x,y,dd)=>{for(let a=0;a<plain.length;a++)for(let c=a+1;c<plain.length;c++)if(segD(p,plain[a],plain[c])<10&&near2(dd,x,y,plain[a])&&near2(dd,x,y,plain[c]))return true;return false;};
-  const fillA=(d,A8,C)=>{
+  const fillA=(d,A8,C,Am)=>{
   for(let y=0;y<h;y++)for(let x=0;x<w;x++){
     const i=y*w+x,p=[d[i*4],d[i*4+1],d[i*4+2],d[i*4+3]];if(p[3]<40)continue;
     if(edgeMix(p,x,y,d))continue; // pixel de transição entre bolo, base e fundo (a ampliação mistura as cores): não é arte
@@ -318,6 +318,8 @@ function analyze(img,cover,hd){
       if(rimBlend(x,y,p))continue;
       const rs=refSide[x]||body,rt=refTop[x]||rs;const ds=dist(p,rs),dt=dist(p,rt);
       const e=ell(x),onTop=y<yTop+e;ref=onTop&&dt<ds?rt:rs;let dd=Math.min(ds,onTop?dt:ds);
+      // para achar as peças: sem o desconto de "parece bolo" (floco branco em bolo azul clarinho parece só um brilho do bolo)
+      if(Am)Am[i]=Math.min(1,Math.max(0,(dd-26)/50));
       if(cakeLike(p))dd=Math.min(dd,dist(p,rs)*.6);
       a=(dd-26)/50;
     }else{
@@ -333,8 +335,8 @@ function analyze(img,cover,hd){
     a=Math.min(1,a);if(a<=0)continue;A8[i]=a;
     for(let k=0;k<3;k++)C[i*3+k]=ref[k]+(p[k]-ref[k])/a;
   }};
-  fillA(d,A8,C);let A8t=A8,Ct=C;if(dh){A8t=new Float32Array(w*h);Ct=new Uint8ClampedArray(w*h*3);fillA(dh,A8t,Ct);}
-  if(cover)for(let i=0;i<w*h;i++)if(cover[i]){A8[i]=0;A8t[i]=0;}
+  const A8m=new Float32Array(w*h);fillA(d,A8,C,A8m);let A8t=A8,Ct=C;if(dh){A8t=new Float32Array(w*h);Ct=new Uint8ClampedArray(w*h*3);fillA(dh,A8t,Ct);}
+  if(cover)for(let i=0;i<w*h;i++)if(cover[i]){A8[i]=0;A8t[i]=0;A8m[i]=0;}
   // peças conectadas
   const lab=new Int32Array(w*h).fill(-1),comps=[];
   for(let i=0;i<w*h;i++){if(A8[i]<.4||lab[i]>=0)continue;const id=comps.length,c={x0:1e9,y0:1e9,x1:-1,y1:-1,n:0,side:0},st=[i];lab[i]=id;
@@ -400,7 +402,8 @@ function analyze(img,cover,hd){
   const toppers=topG.map((gq,k)=>flatPiece(gq,100+k,false)).concat(frontG.map((gq,k)=>flatPiece(gq,1000+k,true)),wallG.map((gq,k)=>Object.assign(flatPiece(gq,2000+k,true),{wall:true})));
   const goldish=c=>{if(!c)return false;const cc=new THREE.Color(hex(c)),hs={};cc.getHSL(hs);return hs.h>0.08&&hs.h<0.17&&hs.s>0.35};
   const dc=gn?gsum.map(v=>v/gn):null;
-  return {_:{w,h,A8,C,D:d,cx,r,b,yTop,yBot,H,TW,TH,owner,ell},body,topCol:topCol&&dist(topCol,body)>25?topCol:null,board,boardRatio,hRatio:H/(2*r),r,b,sideParts,toppers,decoColor:dc,isGold:goldish(dc)||(!dc&&toppers.length&&toppers.every(t=>goldish(t.color)))};
+  for(let i=0;i<w*h;i++)if(A8[i]>A8m[i])A8m[i]=A8[i];
+  return {_:{w,h,A8,A8m,C,D:d,cx,r,b,yTop,yBot,H,TW,TH,owner,ell},body,topCol:topCol&&dist(topCol,body)>25?topCol:null,board,boardRatio,hRatio:H/(2*r),r,b,sideParts,toppers,decoColor:dc,isGold:goldish(dc)||(!dc&&toppers.length&&toppers.every(t=>goldish(t.color)))};
 }
 
 // ===== topos separados: cada peça da segunda imagem é achada no bolo pronto e entra inteira e nítida =====
@@ -495,7 +498,7 @@ function extractPieces(img,hd){
   return out;
 }
 function matchPieces(I,pieces){
-  const {w,h,A8}=I,f=Math.max(1,Math.max(w,h)/220);
+  const {w,h}=I,A8=I.A8m||I.A8,f=Math.max(1,Math.max(w,h)/220);
   // cor para comparar: onde a arte é fraca (peça clara em bolo claro) a cor "limpa" estoura, então usa a cor real da imagem
   const C=new Uint8ClampedArray(w*h*3);for(let i=0;i<w*h;i++){const raw=I.D&&A8[i]<.6&&!window.__noraw;for(let k=0;k<3;k++)C[i*3+k]=raw?I.D[i*4+k]:I.C[i*3+k];}
   const SW=Math.floor(w/f),SH=Math.floor(h/f);
@@ -527,8 +530,9 @@ function matchPieces(I,pieces){
   // primeiro as peças que aparecem mais inteiras; as escondidas atrás vêm depois
   fillSmall();const first=new Map(pieces.map(pc=>[pc,coarse(pc)]));
   window.__sc=(num,x,y,tw,th)=>{const pc=pieces.find(q=>q.num===num);const fA=new Float32Array(w*h);for(let i=0;i<w*h;i++)fA[i]=taken[i]?-1:A8[i];return [mkScore(pc,pc.grid)(x,y,tw,th,fA,C,w,h,pc.pts),first.get(pc)];};
-  { const rs=pieces.filter(pc=>first.get(pc).s>=.55).map(pc=>first.get(pc).tw*f/pc.pw).sort((a,b)=>a-b);
-    if(rs.length>=3)M=rs[rs.length>>1];}
+  // peça grande pesa mais: floquinho repetido e pequeno acha encaixe falso minúsculo com facilidade
+  { const rs=pieces.filter(pc=>first.get(pc).s>=.55).map(pc=>[first.get(pc).tw*f/pc.pw,pc.pw*pc.ph*first.get(pc).s]).sort((a,b)=>a[0]-b[0]);
+    if(rs.length>=3){const tot=rs.reduce((t,q)=>t+q[1],0);let acc=0;for(const q of rs){acc+=q[1];if(acc>=tot/2){M=q[0];break;}}}}
   const order=[...pieces].sort((a,b)=>first.get(b).s-first.get(a).s);let dirty=false;
   const fails=[];
   const mark=(pc,fb,all)=>{for(let y=Math.max(0,Math.floor(fb.y));y<Math.min(h,fb.y+fb.th);y++)for(let x=Math.max(0,Math.floor(fb.x));x<Math.min(w,fb.x+fb.tw);x++){
