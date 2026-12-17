@@ -537,7 +537,12 @@ function matchPieces(I,pieces){
   fillSmall();const first=new Map(pieces.map(pc=>[pc,coarse(pc)]));
   window.__sc=(num,x,y,tw,th)=>{const pc=pieces.find(q=>q.num===num);const fA=new Float32Array(w*h);for(let i=0;i<w*h;i++)fA[i]=taken[i]?-1:A8[i];return [mkScore(pc,pc.grid)(x,y,tw,th,fA,C,w,h,pc.pts),first.get(pc)];};
   // peça grande pesa mais: floquinho repetido e pequeno acha encaixe falso minúsculo com facilidade
+  // tamanho pela área: a folha tem as peças que aparecem no bolo, então a área de desenho no bolo ≈ área das peças × escala²
+  let Ma=0;{ let art=0;for(let i=0;i<w*h;i++)if(A8[i]>.4)art++;let pa=0;for(const pc of pieces)for(let o=3;o<pc.data.length;o+=4)if(pc.data[o]>100)pa++;
+    if(pa)Ma=Math.sqrt(art/pa);window.__Ma=Ma;}
   { const rs=pieces.filter(pc=>first.get(pc).s>=.55).map(pc=>[first.get(pc).tw*f/pc.pw,pc.pw*pc.ph*first.get(pc).s]).sort((a,b)=>a[0]-b[0]);
+    // usa só os de tamanho perto do esperado pela área, se sobrarem pelo menos 3 (desenho branco em bolo branco some da conta de área)
+    { const rf=Ma?rs.filter(q=>q[0]>Ma*.7&&q[0]<Ma*1.6):[];if(rf.length>=3)rs.splice(0,rs.length,...rf);}
     if(rs.length>=3){const tot=rs.reduce((t,q)=>t+q[1],0);let acc=0;for(const q of rs){acc+=q[1];if(acc>=tot/2){M=q[0];break;}}}}
   const order=[...pieces].sort((a,b)=>first.get(b).s-first.get(a).s);let dirty=false;
   const fails=[];
@@ -584,7 +589,7 @@ function matchPieces(I,pieces){
   // segunda chance: a peça tem que estar no que sobrou do bolo, no tamanho da folha; aceita encaixe mais fraco (glitter, peça branca em bolo branco)
   for(const pc of fails)if(!(M&&tryPc(pc,[M*.8,M*1.25],.3)))res.push({pc,ok:false});
 
-  res.M=M*f;return res;
+  res.M=M*f;res.Ma=Ma;return res;
 }
 function placePieces(I,matches){
   const {w,h,cx,r,b,yTop,H,TW,TH,owner,ell}=I;
@@ -608,7 +613,7 @@ function placePieces(I,matches){
         for(let q=0;q<4;q++){const xx=ix+(q&1),yy=iy+(q>>1);if(xx<0||yy<0||xx>=S.w||yy>=S.h)continue;const o=(yy*S.w+xx)*4,a=S.data[o+3]/255;if(!a)continue;
           const wt=((q&1)?ax:1-ax)*((q>>1)?ay:1-ay)*a;al+=wt;cr+=wt*S.data[o];cgc+=wt*S.data[o+1];cb+=wt*S.data[o+2];}
         if(al<=0)continue;const o=(v*TW+u)*4;id.data[o]=cr/al;id.data[o+1]=cgc/al;id.data[o+2]=cb/al;id.data[o+3]=Math.min(255,al*255);}
-      cg.putImageData(id,0,0);side.push({c,x0:m.x0,num:pc.num});
+      cg.putImageData(id,0,0);side.push({c,x0:m.x0,num:pc.num,m});
     }else flat.push({c:pc.hd?pc.hd.c:pc.c,front:kind>=2,wall:kind===3,cxp:(m.x0+m.x1)/2-cx,yt:yTop-m.y0,yb:yTop-m.y1,wp:tw,hp:th,color:pc.color,hd:true,_m:m});
   }
   return {cover,side,flat};
@@ -674,12 +679,12 @@ function build(keep){
     const shells=[];for(let q=0;q<=nSh;q++){const rk=R+OFF+depth*q/nSh;shells.push(new THREE.CylinderGeometry(rk,rk,H,192,1,true,-Math.PI/2,Math.PI));}
     const edgeCol=metal?darker(A.decoColor?hex(A.decoColor):'#c9a14a'):'#ece7df'; // borda do papel: branca (dourada só se for metalizado)
     A.sideParts.forEach((pc0,si)=>{const pc=rotCanvas(scaledCanvas(pc0,sscl[si]),srot[si]);
-      const tx=tex(pc),gp=new THREE.Group();gp.position.y=BT+H/2;const sm=smoves[si];if(sm){gp.rotation.y=sm[0];gp.position.y+=sm[1];}gp.userData.si=si;sideGroups.push(gp);
+      const tx=tex(pc),gp=new THREE.Group();gp.position.y=BT+H/2;const sm=smoves[si];if(sm){gp.rotation.y=sm[0];gp.position.y+=sm[1];}gp.userData.si=si;sideGroups.push(gp);const li=new THREE.Group();gp.add(li);{const rk=Math.min(4,(A.sideRank||[])[si]||0);if(rk){const k=1+rk*(depth+.05)/R;li.scale.set(k,1,k);}} // camada: a montagem mexe na escala do gp, por isso fica num grupo de dentro
       const edge=tex(solidBack(pc,edgeCol));
-      for(let q=0;q<nSh;q++){const m=new THREE.Mesh(shells[q],artMat(edge,{metalness:metal?.4:0,roughness:.55}));m.castShadow=q===nSh-1;gp.add(m);}
-      const art=new THREE.Mesh(shells[nSh],artMat(tx,vivid(tx,!metal)));art.castShadow=true;gp.add(art);
+      for(let q=0;q<nSh;q++){const m=new THREE.Mesh(shells[q],artMat(edge,{metalness:metal?.4:0,roughness:.55}));m.castShadow=q===nSh-1;li.add(m);}
+      const art=new THREE.Mesh(shells[nSh],artMat(tx,vivid(tx,!metal)));art.castShadow=true;li.add(art);
       const sh=new THREE.Mesh(geo,new THREE.MeshBasicMaterial({map:tx,color:0x000000,transparent:true,opacity:.22,alphaTest:.35,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-1}));
-      sh.position.y=-.08;sh.rotation.y=-.006;gp.add(sh);
+      sh.position.y=-.08;sh.rotation.y=-.006;li.add(sh);
       group.add(gp);step(gp,t,.85,{z:6,s:1.15},back);t+=.55; // entra pela frente e assenta na lateral
       inv.push({peca:pc0._num||null,zona:'lateral',camada:'lateral (1,5 mm da cobertura)',angulo_graus:+(gp.rotation.y*180/Math.PI).toFixed(1),y_cm:+(gp.position.y-BT-H/2).toFixed(1),escala:+(sscl[si]||1).toFixed(2),giro_graus:srot[si]||0});
     });
@@ -787,7 +792,7 @@ window.__an=(i,c)=>analyze(i,c);window.__xp=i=>extractPieces(i);function analyze
   // com a folha de topos, sobra pequena/fina do bolo é resto de borda ou sombra, não peça (cada peça vira uma malha só)
   const Ib=a._,minA=2*Ib.r*Ib.H*.02,small=bb=>!bb||(bb[2]-bb[0])*(bb[3]-bb[1])<minA||Math.min(bb[2]-bb[0],bb[3]-bb[1])<Ib.r*.12;
   a2.sideParts=a2.sideParts.filter(c=>!dup(c.bb)&&!small(c.bb));a2.toppers=a2.toppers.filter(t=>!dup(t.bb)&&!small(t.bb));
-  a2.sideParts=a2.sideParts.concat(pl.side.sort((p,q)=>p.x0-q.x0).map(s=>{s.c._num=s.num;return s.c}));
+  a2.sideParts=a2.sideParts.concat(pl.side.sort((p,q)=>p.x0-q.x0).map(s=>{s.c._num=s.num;s.c._m=s.m;return s.c}));
   // trava de contagem: peça da folha que não achei no bolo não some, entra atrás no topo marcada para conferir
   { const okm=ms.filter(m=>m.ok),rs=okm.map(m=>(m.x1-m.x0)/m.pc.pw).sort((x,y)=>x-y),ratio=rs.length?rs[rs.length>>1]:1,miss=ms.filter(m=>!m.ok);
     const Ia=a._,span=Ia.r*1.4;
@@ -807,7 +812,18 @@ window.__an=(i,c)=>analyze(i,c);window.__xp=i=>extractPieces(i);function analyze
     for(let y=Math.ceil(y0);y<y1;y+=st)for(let x=Math.ceil(x0);x<x1;x+=st){const xi=x|0,yi=y|0,k=yi*I.w+xi;if(I.A8[k]<.4)continue;const cp=al(P,xi,yi),cq=al(Q,xi,yi);if(!cp||!cq)continue;
       const c=[I.C[k*3],I.C[k*3+1],I.C[k*3+2]],dp=dist(cp,c),dq=dist(cq,c);if(dp<dq-12)vp++;else if(dq<dp-12)vq++;}
     if(vp+vq>=6){if(vp>vq*1.5)occ.push([i,j]);else if(vq>vp*1.5)occ.push([j,i]);}}
-  a2.occ=occ;window.__pm={M:ms.M,list:ms.map(m=>[m.pc.num,m.ok,+(m.s||0).toFixed(2),m.ok?+((m.x1-m.x0)/m.pc.pw).toFixed(2):0,m.ok?[m.x0|0,m.y0|0,m.x1|0,m.y1|0]:0])};return a2;
+  a2.occ=occ;
+  // lateral: peça que cobre outra na imagem do bolo fica um pouquinho mais para fora (nome na frente do coral)
+  { const S=a2.sideParts,rank=new Array(S.length).fill(0),so=[];
+    for(let i=0;i<S.length;i++)for(let j=i+1;j<S.length;j++){const P=S[i]._m,Q=S[j]._m;if(!P||!Q)continue;
+      const x0=Math.max(P.x0,Q.x0),x1=Math.min(P.x1,Q.x1),y0=Math.max(P.y0,Q.y0),y1=Math.min(P.y1,Q.y1);if(x1<=x0||y1<=y0)continue;
+      const st=Math.max(1,Math.sqrt((x1-x0)*(y1-y0)/900));let vp=0,vq=0;
+      for(let y=Math.ceil(y0);y<y1;y+=st)for(let x=Math.ceil(x0);x<x1;x+=st){const xi=x|0,yi=y|0,k=yi*I.w+xi;if(I.A8[k]<.4)continue;const cp=al(P,xi,yi),cq=al(Q,xi,yi);if(!cp||!cq)continue;
+        const c=[I.C[k*3],I.C[k*3+1],I.C[k*3+2]],dp=dist(cp,c),dq=dist(cq,c);if(dp<dq-12)vp++;else if(dq<dp-12)vq++;}
+      if(vp+vq>=6){if(vp>vq*1.5)so.push([i,j]);else if(vq>vp*1.5)so.push([j,i]);}}
+    for(let it=0;it<S.length;it++)for(const [f,bk] of so)if(rank[f]<=rank[bk])rank[f]=rank[bk]+1;
+    a2.sideRank=rank;window.__sr=[rank,so,S.map(c=>c._num||0)];}
+  window.__pm={M:ms.M,list:ms.map(m=>[m.pc.num,m.ok,+(m.s||0).toFixed(2),m.ok?+((m.x1-m.x0)/m.pc.pw).toFixed(2):0,m.ok?[m.x0|0,m.y0|0,m.x1|0,m.y1|0]:0])};return a2;
 }
 function load(src,saved,pcs){
   lastSrc=src;if(pcs!==undefined)lastPcs=pcs;$('thumb').src=src;showPcs();$('diag').textContent=lastPcs?'Lendo as imagens e encaixando os topos…':'Lendo a imagem…';
