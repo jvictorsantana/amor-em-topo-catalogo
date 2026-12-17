@@ -262,7 +262,13 @@ function analyze(img,cover,hd){
   const yTop=Math.round(yTopM??(y0e-b*s0));let yBot=Math.round(y1e-b*s0);const yBot00=yBot;let freeOK=false;
   // cor da base: ao lado do bolo, abaixo da lateral (cores neutras pesam mais)
   const bd=new Map();for(let y=Math.round(y0e);y<h;y+=1)for(let x=0;x<w;x+=1){if(x>L-2&&x<R+2)continue;const p=px(x,y);if(isBg(p))continue;const k=(p[0]>>4)<<8|(p[1]>>4)<<4|p[2]>>4;const o=bd.get(k)||[0,0,0,0,0];const mxc=Math.max(...p.slice(0,3)),sat=mxc?(mxc-Math.min(...p.slice(0,3)))/mxc:0;o[0]+=(1-sat)**2;o[4]++;o[1]+=p[0];o[2]+=p[1];o[3]+=p[2];bd.set(k,o);}
-  let bb=null;for(const o of bd.values())if(!bb||o[0]>bb[0])bb=o;const board0=bb&&bb[4]>20?[bb[1]/bb[4],bb[2]/bb[4],bb[3]/bb[4]]:null;
+  let bb=null;for(const o of bd.values())if(!bb||o[0]>bb[0])bb=o;
+  // base é uma faixa larga e contínua: contorno branco de peças ao lado (ou o filete da base) não é a base
+  { const run=c=>{let best=0;for(let y=Math.round(y0e);y<h;y+=2){let cur=0,gap=0;for(let x=0;x<w;x++){if(dist(px(x,y),c)<30){cur++;gap=0;if(cur>best)best=cur;}else if(++gap>3)cur=0;}}return best;};
+    const top4=[...bd.values()].filter(o=>o[4]>20).sort((a,b)=>b[0]-a[0]).slice(0,4);
+    if(bb&&top4.length>1){const col=o=>[o[1]/o[4],o[2]/o[4],o[3]/o[4]];const r0=run(col(bb));let win=bb,wr=r0;
+      for(const o of top4){if(o===bb)continue;const rr=run(col(o));if(rr>wr&&rr>r0*1.5&&rr>r*.8){win=o;wr=rr;}}bb=win;}}
+  const board0=bb&&bb[4]>20?[bb[1]/bb[4],bb[2]/bb[4],bb[3]/bb[4]]:null;
   // borda de baixo pelas colunas livres (quando a arte cobre os cantos de baixo)
   { const eb=[];const sat=p=>{const a=Math.max(p[0],p[1],p[2]),c=Math.min(p[0],p[1],p[2]);return a?(a-c)/a:0};
     // abaixo do bolo vem uma área lisa (fundo, sombra); peça clara apoiada na lateral tem desenho e não conta
@@ -464,7 +470,7 @@ function extractPieces(img,hd){
     for(let i0=0;i0<w*h;i0++){if(al[i0]<=.5||pl[i0]>=0)continue;const id=pc.length,c={n:0,sx:0,sy:0,g:lab[(((i0/w)|0)/gap|0)*cw+((i0%w)/gap|0)]},st=[i0];pl[i0]=id;
       while(st.length){const i=st.pop(),x=i%w,y=(i/w)|0;c.n++;c.sx+=x;c.sy+=y;for(let dy=-1;dy<=1;dy++)for(let dx=-1;dx<=1;dx++){const nx=x+dx,ny=y+dy;if(nx<0||ny<0||nx>=w||ny>=h)continue;const q=ny*w+nx;if(al[q]>.5&&pl[q]<0){pl[q]=id;st.push(q)}}}
       pc.push(c);tot+=c.n;}
-    const big=c=>c.n>=tot*.05,map=new Int32Array(pc.length).fill(-1);
+    const big=c=>c.n>=tot*.025,map=new Int32Array(pc.length).fill(-1);
     boxes.forEach((bx,g)=>{const mine=pc.map((c,k)=>k).filter(k=>pc[k].g===g),bigs=mine.filter(k=>big(pc[k]));
       if(bigs.length<=1){const id=pcs2.length;pcs2.push(g);for(const k of mine)map[k]=id;return;}
       const ids=bigs.map(k=>{const id=pcs2.length;pcs2.push(g);map[k]=id;return id;});
@@ -768,7 +774,7 @@ function hdPass(img,pimg){const tok=++hdTok;$('hdDl').hidden=true;if(!$('ai').ch
     if(anim&&anim.playing)play();else build();}).catch(e=>{if(tok!==hdTok)return;$('diag').textContent=base+' (Não consegui usar a IA de nitidez neste navegador; segue com a imagem normal.)';});}
 let hdImgs=[null,null];
 const loadImg=src=>new Promise((res,rej)=>{const i=new Image();i.onload=()=>res(i);i.onerror=rej;i.src=src;});
-window.__an=(i,c)=>analyze(i,c);function analyzeAll(img,pimg,hb,hp){
+window.__an=(i,c)=>analyze(i,c);window.__xp=i=>extractPieces(i);function analyzeAll(img,pimg,hb,hp){
   const a=analyze(img,null,hb);if(!pimg)return a;
   const pieces=extractPieces(pimg,hp),ms=matchPieces(a._,pieces),pl=placePieces(a._,ms);
   const info={n:pieces.length,miss:ms.filter(m=>!m.ok).map(m=>m.pc.num).sort((x,y)=>x-y)};info.ok=info.n-info.miss.length;
