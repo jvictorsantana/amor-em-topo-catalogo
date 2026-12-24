@@ -203,10 +203,15 @@ function analyze(img,cover,hd){
   let body=null,bsc=-1;window.__cands=[];for(const c of cands){const sc0=straight(c);window.__cands.push([c.map(Math.round),sc0]);if(sc0>bsc){bsc=sc0;body=c;}}
   if(!body)throw new Error('Não encontrei o bolo na imagem.');
   // "parece bolo": mesma cor do bolo, aceitando sombra e luz
-  const cakeLike=likeFor(body);
+  let cakeLike=likeFor(body);let body2=null,ySplit=0;
   // linhas da lateral: a largura de bolo que mais se repete
-  const rows=[];
-  for(let y=0;y<h;y++){let a=-1,b2=-1;for(let x=0;x<w;x+=1){if(cakeLike(px(x,y))){if(a<0)a=x;b2=x;}}if(a>=0&&b2-a>w*.05)rows.push([y,a,b2]);}
+  const rows=[],allRows=[];
+  const runL=Math.max(3,Math.round(w*.015));
+  for(let y=0;y<h;y++){let a=-1,b2=-1;for(let x=0;x<w;x+=1){if(cakeLike(px(x,y))){if(a<0)a=x;b2=x;}}
+    // contorno claro de peças nas pontas não é lateral: em pelo menos uma ponta a cor do bolo continua por um trecho
+    if(a>=0&&b2-a>w*.05){allRows.push([y,a,b2]);let ra=0,rb=0,n=0;while(ra<runL&&cakeLike(px(a+ra,y)))ra++;while(rb<runL&&cakeLike(px(b2-rb,y)))rb++;
+      if(ra<runL&&rb<runL)for(let x=a;x<=b2;x++)if(cakeLike(px(x,y)))n++;
+      if(ra>=runL||rb>=runL||n>=(b2-a)*.25)rows.push([y,a,b2]);}}
   if(!rows.length)throw new Error('Não encontrei o bolo na imagem.');
   const bins=new Map();for(const [y,a,b2] of rows){const k=Math.round((b2-a)/(w*.01));bins.set(k,(bins.get(k)||0)+1);}
   let bk=0,bc=-1;for(const [k,c] of bins)if(c>bc||(c===bc&&k>bk)){bk=k;bc=c;}
@@ -219,9 +224,10 @@ function analyze(img,cover,hd){
   const med=arr=>{const t=[...arr].sort((a,b)=>a-b);return t[t.length>>1]};
   // linhas onde pelo menos uma borda bate com a lateral (arte pode cobrir a outra borda)
   const L0=med(sideRows.map(q=>q[1])),R0=med(sideRows.map(q=>q[2])),tol=Math.max(3,w*.012);
-  const okRows=rows.filter(([y,a,b2])=>(Math.abs(a-L0)<tol&&b2<=R0+tol)||(Math.abs(b2-R0)<tol&&a>=L0-tol));
+  // linhas com pouca cor de bolo à mostra (arte cobrindo) contam se as pontas batem com as bordas achadas
+  const okRows=allRows.filter(([y,a,b2])=>(Math.abs(a-L0)<tol&&b2<=R0+tol)||(Math.abs(b2-R0)<tol&&a>=L0-tol));
   // maior trecho contínuo dessas linhas
-  let best=[0,0],st=0;for(let k=1;k<=okRows.length;k++){if(k===okRows.length||okRows[k][0]-okRows[k-1][0]>3){if(k-st>best[1]-best[0])best=[st,k];st=k;}}
+  const gapOk=Math.max(3,(R0-L0)*.015);let best=[0,0],st=0;for(let k=1;k<=okRows.length;k++){if(k===okRows.length||okRows[k][0]-okRows[k-1][0]>gapOk){if(k-st>best[1]-best[0])best=[st,k];st=k;}}
   const srAll=okRows.slice(best[0],best[1]);const sr0=srAll.filter(q=>Math.abs((q[2]-q[1])/(w*.01)-bk)<=1.2);const sr=sr0.length>=3?sr0:srAll;
   const y0e_=srAll[0][0],y1e_=srAll[srAll.length-1][0];
   const L=med(sr.map(q=>q[1])),R=med(sr.map(q=>q[2]));
@@ -231,6 +237,19 @@ function analyze(img,cover,hd){
   { const t=Math.max(2,r*.015);let end=y1e;
     for(const x of [L+t,R-t]){let y=y1e;if(!cakeLike(px(x,y)))continue;while(y+1<h&&cakeLike(px(x,y+1))&&dist(px(x,y+1),px(x,y))<14)y++;end=Math.max(end,y);}
     y1e=end;}
+  // bolo de duas cores (faixa rosa em cima, lilás embaixo): logo abaixo da lateral vem outra faixa lisa com as mesmas bordas retas
+  for(let tries=0;tries<2;tries++){ const t=Math.max(2,r*.03),y=Math.min(h-1,Math.round(y1e+Math.max(3,r*.02)));
+    const q=(()=>{let best=null;for(let yy=y;yy<Math.min(h,y+Math.max(4,r*.05));yy+=2){const m0=new Map();for(let x=Math.round(L+t);x<R-t;x+=2){const p=px(x,yy);if(isBg(p))continue;const k=(p[0]>>4)<<8|(p[1]>>4)<<4|p[2]>>4;const o=m0.get(k)||[0,0,0,0];o[0]++;o[1]+=p[0];o[2]+=p[1];o[3]+=p[2];m0.set(k,o);}
+      for(const o of m0.values())if(!best||o[0]>best[0])best=o;}return best&&best[0]>(R-L)/2*.25?[best[1]/best[0],best[2]/best[0],best[3]/best[0]]:null;})(); // cor que mais aparece na faixa logo abaixo
+    if(!q||dist(q,body)<30||(body2&&dist(q,body2)<30))break;
+    const f2=likeFor(q);let yy=y,ok=0,edge=0;
+    for(;yy<h;yy++){let a=-1,b2=-1,n=0;for(let x=Math.max(0,Math.round(L-r*.1));x<Math.min(w,R+r*.1);x+=2){if(f2(px(x,yy))){if(a<0)a=x;b2=x;n++;}}
+      // a faixa fica dentro das bordas da lateral (peças podem cobrir as pontas); passou para fora, acabou
+      if(a<0||b2-a<(R-L)*.3||n*2<(b2-a)*.25)break; ok++;if(Math.abs(a-L)<Math.max(4,r*.04)||Math.abs(b2-R)<Math.max(4,r*.04))edge++;}
+    if(ok<r*.12||edge<3)break;
+    const c1=cakeLike,c2=f2;cakeLike=p=>c1(p)||c2(p);if(!body2)ySplit=y1e;body2=q;y1e=yy-1;
+    // estende pela borda livre, como na primeira faixa
+    { let end=y1e;for(const x of [L+t,R-t]){let y3=y1e;if(!f2(px(x,y3)))continue;while(y3+1<h&&f2(px(x,y3+1))&&dist(px(x,y3+1),px(x,y3))<14)y3++;end=Math.max(end,y3);}y1e=end;}}
   if(y1e-y0e<r*.1)throw new Error('Não consegui medir a lateral do bolo.');
   const ex=Math.max(2,r*.02),s0=Math.sqrt(1-((r-ex)/r)**2);
   // topo de outra cor: em cada coluna, sobe pela lateral até a borda da frente e mede a faixa de cor do topo até a borda de trás
@@ -280,9 +299,14 @@ function analyze(img,cover,hd){
   const ell0=x=>{const nx=(x-cx)/r;return Math.abs(nx)>=1?-1:b*Math.sqrt(1-nx*nx)};
   // cor de referência do bolo em cada coluna (lateral e topo), para aceitar sombra e degradê
   const medC=list=>list.length?[0,1,2].map(k=>med(list.map(p=>p[k]))):null;
-  const refSide=new Array(w).fill(null),refTop=new Array(w).fill(null);
+  // bolo de duas cores: daqui em diante cada faixa só aceita a sua cor (lilás de peça em cima do bolo é desenho, não bolo)
+  const like1=likeFor(body),like2=body2?likeFor(body2):null;if(body2)cakeLike=like1;
+  const yS=x=>{const e=ell0(x);return ySplit-b*s0+(e<0?0:e);},lower=(x,y)=>!!body2&&y>yS(x);
+  const cakeAt=(p,x,y)=>lower(x,y)?like2(p):like1(p);
+  const refSide=new Array(w).fill(null),refTop=new Array(w).fill(null),refSide2=new Array(w).fill(null);
   for(let x=Math.max(0,Math.floor(L));x<=Math.min(w-1,Math.ceil(R));x++){const e=ell0(x);if(e<0)continue;
-    const ls=[],lt=[];for(let y=Math.round(yTop+e);y<=yBot+e;y+=2){const p=px(x,y);if(cakeLike(p))ls.push(p)}
+    const ls=[],lt=[],l2=[];for(let y=Math.round(yTop+e);y<=yBot+e;y+=2){const p=px(x,y);if(lower(x,y)){if(like2(p))l2.push(p);}else if(cakeLike(p))ls.push(p)}
+    refSide2[x]=medC(l2)||body2;
     for(let y=Math.round(yTop-e);y<=yTop+e;y+=1){const p=px(x,y);if(topLike(p))lt.push(p)}
     refSide[x]=medC(ls)||body;refTop[x]=medC(lt)||refSide[x];}
   const top=b>4?medC(refTop.filter(Boolean).filter((_,k,a)=>k%3===0)):null;
@@ -322,11 +346,11 @@ function analyze(img,cover,hd){
       if(board&&boardRatio&&y>yBot&&dist(p,board)<30)continue;
       { const bd=board||board0;if(bd&&y>yTop+(yBot-yTop)*.8&&dist(p,bd)<34)continue;} // base aparecendo na curva de baixo do bolo: não é arte
       if(rimBlend(x,y,p))continue;
-      const rs=refSide[x]||body,rt=refTop[x]||rs;const ds=dist(p,rs),dt=dist(p,rt);
+      const rs=lower(x,y)?(refSide2[x]||body2):(refSide[x]||body),rt=refTop[x]||refSide[x]||body;const ds=dist(p,rs),dt=dist(p,rt);
       const e=ell(x),onTop=y<yTop+e;ref=onTop&&dt<ds?rt:rs;let dd=Math.min(ds,onTop?dt:ds);
       // para achar as peças: sem o desconto de "parece bolo" (floco branco em bolo azul clarinho parece só um brilho do bolo)
       if(Am)Am[i]=Math.min(1,Math.max(0,(dd-26)/50));
-      if(cakeLike(p))dd=Math.min(dd,dist(p,rs)*.6);
+      if(cakeAt(p,x,y))dd=Math.min(dd,dist(p,rs)*.6);
       a=(dd-26)/50;
     }else{
       if(y>yTop){ // ao lado/abaixo do bolo: base e sombra ficam de fora, peças apoiadas na base continuam
@@ -409,7 +433,7 @@ function analyze(img,cover,hd){
   const goldish=c=>{if(!c)return false;const cc=new THREE.Color(hex(c)),hs={};cc.getHSL(hs);return hs.h>0.08&&hs.h<0.17&&hs.s>0.35};
   const dc=gn?gsum.map(v=>v/gn):null;
   for(let i=0;i<w*h;i++)if(A8[i]>A8m[i])A8m[i]=A8[i];
-  return {_:{w,h,A8,A8m,C,D:d,cx,r,b,yTop,yBot,H,TW,TH,owner,ell},body,topCol:topCol&&dist(topCol,body)>25?topCol:null,board,boardRatio,hRatio:H/(2*r),r,b,sideParts,toppers,decoColor:dc,isGold:goldish(dc)||(!dc&&toppers.length&&toppers.every(t=>goldish(t.color)))};
+  return {_:{w,h,A8,A8m,C,D:d,cx,r,b,yTop,yBot,H,TW,TH,owner,ell},body,body2,split:body2?Math.max(.1,Math.min(.9,(ySplit-y0e)/Math.max(1,y1e-y0e))):0,topCol:topCol&&dist(topCol,body)>25?topCol:null,board,boardRatio,hRatio:H/(2*r),r,b,sideParts,toppers,decoColor:dc,isGold:goldish(dc)||(!dc&&toppers.length&&toppers.every(t=>goldish(t.color)))};
 }
 
 // ===== topos separados: cada peça da segunda imagem é achada no bolo pronto e entra inteira e nítida =====
@@ -665,6 +689,9 @@ function build(keep){
   pts.push(new THREE.Vector2(0,H));
   const cake=new THREE.Mesh(new THREE.LatheGeometry(pts,160),new THREE.MeshStandardMaterial({color:$('cBolo').value,roughness:.82,bumpMap:getCakeBump(),bumpScale:.12}));
   cake.position.y=BT;cake.castShadow=cake.receiveShadow=true;
+  // bolo de duas cores: faixa de baixo com a segunda cor (a de cima e o topo ficam com a cor do bolo)
+  if(A.body2&&A.split){const hb=H*(1-A.split);const band=new THREE.Mesh(new THREE.CylinderGeometry(R+.012,R+.012,hb,160,1,true),new THREE.MeshStandardMaterial({color:hex(A.body2),roughness:.82,bumpMap:getCakeBump(),bumpScale:.12}));
+    band.position.y=hb/2;band.castShadow=band.receiveShadow=true;cake.add(band);}
   if(A.topCol){const tp=new THREE.Mesh(new THREE.CircleGeometry(R-rr*.6,128),new THREE.MeshStandardMaterial({color:hex(A.topCol),roughness:.8,bumpMap:getCakeBump(),bumpScale:.12}));tp.rotation.x=-Math.PI/2;tp.position.y=H+.02;tp.receiveShadow=true;cake.add(tp);}
   group.add(cake);step(cake,.85,.9,{y:H*2.2},back);
   let t=2.0;
@@ -810,16 +837,22 @@ window.__an=(i,c)=>analyze(i,c);window.__xp=i=>extractPieces(i);function analyze
     const x0=Math.max(P.x0,Q.x0),x1=Math.min(P.x1,Q.x1),y0=Math.max(P.y0,Q.y0),y1=Math.min(P.y1,Q.y1);if(x1<=x0||y1<=y0)continue;
     const st=Math.max(1,Math.sqrt((x1-x0)*(y1-y0)/900));let vp=0,vq=0;
     for(let y=Math.ceil(y0);y<y1;y+=st)for(let x=Math.ceil(x0);x<x1;x+=st){const xi=x|0,yi=y|0,k=yi*I.w+xi;if(I.A8[k]<.4)continue;const cp=al(P,xi,yi),cq=al(Q,xi,yi);if(!cp||!cq)continue;
-      const c=[I.C[k*3],I.C[k*3+1],I.C[k*3+2]],dp=dist(cp,c),dq=dist(cq,c);if(dp<dq-12)vp++;else if(dq<dp-12)vq++;}
+      const c=I.D?[I.D[k*4],I.D[k*4+1],I.D[k*4+2]]:[I.C[k*3],I.C[k*3+1],I.C[k*3+2]],dp=dist(cp,c),dq=dist(cq,c);if(dp<dq-12)vp++;else if(dq<dp-12)vq++;}
+    // peça menor quase toda dentro de uma maior (personagem na frente da concha/fundo): a menor fica na frente,
+    // a não ser que as cores digam com folga o contrário
+    { const fill=m=>{const pc=m.pc;if(pc._fill==null){let n=0;for(let o=3;o<pc.data.length;o+=4)if(pc.data[o]>128)n++;pc._fill=n/(pc.pw*pc.ph);}return pc._fill;};
+      const ar=m=>(m.x1-m.x0)*(m.y1-m.y0)*fill(m),ov=(x1-x0)*(y1-y0); // área de desenho de verdade, não da caixa
+      if(ar(P)<=ar(Q)*.85&&ov>=(P.x1-P.x0)*(P.y1-P.y0)*.6&&vq<vp*3){occ.push([i,j]);continue;}
+      if(ar(Q)<=ar(P)*.85&&ov>=(Q.x1-Q.x0)*(Q.y1-Q.y0)*.6&&vp<vq*3){occ.push([j,i]);continue;}}
     if(vp+vq>=6){if(vp>vq*1.5)occ.push([i,j]);else if(vq>vp*1.5)occ.push([j,i]);}}
-  a2.occ=occ;
+  a2.occ=occ;window.__occ=[occ,a2.toppers.map(t=>t._m?[t._m.pc.num,t._m.x0|0,t._m.y0|0,t._m.x1|0,t._m.y1|0,t.front]:0)];
   // lateral: peça que cobre outra na imagem do bolo fica um pouquinho mais para fora (nome na frente do coral)
   { const S=a2.sideParts,rank=new Array(S.length).fill(0),so=[];
     for(let i=0;i<S.length;i++)for(let j=i+1;j<S.length;j++){const P=S[i]._m,Q=S[j]._m;if(!P||!Q)continue;
       const x0=Math.max(P.x0,Q.x0),x1=Math.min(P.x1,Q.x1),y0=Math.max(P.y0,Q.y0),y1=Math.min(P.y1,Q.y1);if(x1<=x0||y1<=y0)continue;
       const st=Math.max(1,Math.sqrt((x1-x0)*(y1-y0)/900));let vp=0,vq=0;
       for(let y=Math.ceil(y0);y<y1;y+=st)for(let x=Math.ceil(x0);x<x1;x+=st){const xi=x|0,yi=y|0,k=yi*I.w+xi;if(I.A8[k]<.4)continue;const cp=al(P,xi,yi),cq=al(Q,xi,yi);if(!cp||!cq)continue;
-        const c=[I.C[k*3],I.C[k*3+1],I.C[k*3+2]],dp=dist(cp,c),dq=dist(cq,c);if(dp<dq-12)vp++;else if(dq<dp-12)vq++;}
+        const c=I.D?[I.D[k*4],I.D[k*4+1],I.D[k*4+2]]:[I.C[k*3],I.C[k*3+1],I.C[k*3+2]],dp=dist(cp,c),dq=dist(cq,c);if(dp<dq-12)vp++;else if(dq<dp-12)vq++;}
       if(vp+vq>=6){if(vp>vq*1.5)so.push([i,j]);else if(vq>vp*1.5)so.push([j,i]);}}
     for(let it=0;it<S.length;it++)for(const [f,bk] of so)if(rank[f]<=rank[bk])rank[f]=rank[bk]+1;
     a2.sideRank=rank;window.__sr=[rank,so,S.map(c=>c._num||0)];}
