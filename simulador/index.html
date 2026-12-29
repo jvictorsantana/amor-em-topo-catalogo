@@ -28,6 +28,7 @@
   <section id="stage" aria-label="Modelo em 3D">
     <p id="load">Preparando o simulador…</p>
     <button type="button" id="fold" hidden>Montar</button>
+    <div id="itens" hidden><button type="button" id="ante" aria-label="Modelo anterior">‹</button><p role="status"><b id="itNome"></b><span id="itN"></span></p><button type="button" id="prox" aria-label="Próximo modelo">›</button></div>
     <div class="views" role="group" aria-label="Lado à mostra">
       <button type="button" data-v="e">Alça à esquerda</button><button type="button" data-v="f">Frente</button><button type="button" data-v="d">Alça à direita</button>
       <button type="button" id="spin" aria-pressed="false">Girar</button>
@@ -120,7 +121,8 @@
     </section>
 
     <section class="tab" id="t-meus" hidden>
-      <label>Nome do modelo<input type="text" id="nome" maxlength="60" placeholder="Ex.: Aniversário da Cecília"></label>
+      <label id="grW" hidden>Festa<select id="grupo"></select></label>
+      <label>Nome do modelo<input type="text" id="nome" maxlength="60" placeholder="Ex.: Caixa milk"></label>
       <div class="btns"><button type="button" class="btn main" id="save">Salvar modelo</button><button type="button" class="btn" id="saveNew">Salvar como novo</button></div>
       <p class="note" id="stNote">Abrindo seus modelos…</p>
       <div id="saved"></div>

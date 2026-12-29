@@ -24,7 +24,7 @@ let S = structuredClone(BASE);
 const isBox = () => S.kind === 'caixa', N = () => net(S.box, S.dims), center = p => [p.face.c[0] - S.pw / 2, p.face.c[1] - S.ph / 2];
 const stash = {}; // a última caneca e a última caixa, para trocar de aba sem perder nada
 let faceId = 'frente', bgFace = '', foldTo = 0;
-let sel = null, currentId = null;
+let sel = null, currentId = null, grupoId = null, grupos = []; // grupo = a festa em que o modelo é guardado
 const imgs = new Map(); // chave -> {el, blob, asset}
 
 let hist = [], hi = -1;
@@ -481,7 +481,7 @@ const idbDo = async (st, mode, fn) => { const d = await idb; if (!d) return null
 const usedKeys = s => [...new Set([...s.layers.map(l => l.img), s.sImg].filter(Boolean))];
 let dt = 0;
 function saveDraft() { clearTimeout(dt); dt = setTimeout(writeDraft, 500); }
-function writeDraft() { if (MODELO) return; const files = {}, other = S.kind === 'caixa' ? 'caneca' : 'caixa'; [...usedKeys(S), ...(stash[other] ? usedKeys(JSON.parse(stash[other])) : [])].forEach(k => { const i = imgs.get(k); if (i) files[k] = {blob: i.blob, asset: i.asset}; }); return idbDo('rascunho', 'readwrite', s => s.put({state: JSON.stringify(S), other: stash[other], files, id: currentId, nome: $('nome').value}, 'atual')); }
+function writeDraft() { if (MODELO) return; const files = {}, other = S.kind === 'caixa' ? 'caneca' : 'caixa'; [...usedKeys(S), ...(stash[other] ? usedKeys(JSON.parse(stash[other])) : [])].forEach(k => { const i = imgs.get(k); if (i) files[k] = {blob: i.blob, asset: i.asset}; }); return idbDo('rascunho', 'readwrite', s => s.put({state: JSON.stringify(S), other: stash[other], files, id: currentId, grupo: grupoId, nome: $('nome').value}, 'atual')); }
 $('nome').oninput = saveDraft;
 addEventListener('pagehide', () => { clearTimeout(dt); writeDraft(); });
 
@@ -489,7 +489,7 @@ addEventListener('pagehide', () => { clearTimeout(dt); writeDraft(); });
 let db = null, assets = null, models = [], ready = false;
 async function openStore() {
   if (SITE) { if (!nuvem.temSenha()) { ready = false; models = []; listModels(); return; }
-    $('stNote').textContent = 'Abrindo seus modelos…'; try { models = await nuvem.lista(); ready = true; listModels(); } catch (e) { if (e.status === 401) { nuvem.guarda(''); listModels(); } else $('stNote').textContent = 'Não consegui abrir seus modelos agora. ' + e.pt; } return; }
+    $('stNote').textContent = 'Abrindo seus modelos…'; try { [models, grupos] = await Promise.all([nuvem.lista(), nuvem.grupos()]); ready = true; grupoId = models.find(m => m.id === currentId)?.grupo || grupoId; listModels(); } catch (e) { if (e.status === 401) { nuvem.guarda(''); listModels(); } else $('stNote').textContent = 'Não consegui abrir seus modelos agora. ' + e.pt; } return; }
   [db, assets] = await Promise.all([use('db'), use('assets')]);
   if (db && assets) { $('stNote').textContent = 'Abrindo seus modelos…';
     db.collection('modelos').onSnapshot(s => { ready = true; models = s.docs.map(d => ({id: d.id, ...d.data()})); listModels(); }, () => { $('stNote').textContent = 'Não consegui abrir seus modelos agora. Recarregue a página.'; }); return; }
@@ -499,22 +499,37 @@ function listModels() {
   drawLink(); if (SITE && !nuvem.temSenha()) { $('stNote').textContent = 'Entre com a senha do ateliê para salvar modelos e gerar links.'; $('saved').replaceChildren(btn('Entrar', () => comSenha(() => {}))); return; }
   models.sort((a, b) => b.em - a.em);
   $('stNote').textContent = (models.length ? '' : 'Nenhum modelo salvo ainda. Monte uma caneca ou caixa e toque em Salvar. ') + (db || SITE ? 'Os modelos ficam guardados na sua conta.' : 'Os modelos ficam guardados só neste navegador.');
-  $('saved').replaceChildren(...models.map(m => { const del = btn('Apagar', async () => { if (del.textContent === 'Apagar') { del.textContent = m.link ? 'Apagar modelo e link?' : 'Apagar mesmo?'; setTimeout(() => { del.textContent = 'Apagar'; }, 3500); return; }
+  const linha = m => { const del = btn('Apagar', async () => { if (del.textContent === 'Apagar') { del.textContent = 'Apagar mesmo?'; setTimeout(() => { del.textContent = 'Apagar'; }, 3500); return; }
       try { if (db) await db.doc('modelos/' + m.id).delete(); else { if (SITE) await nuvem.apagar(m.id); else  await idbDo('modelos', 'readwrite', s => s.delete(m.id)); models = models.filter(x => x !== m); listModels(); } if (currentId === m.id) { currentId = null; saveDraft(); } drawLink(); } catch { say('Não consegui apagar agora.'); } });
-    const im = el('img', {alt: ''}); if (/^data:image\//.test(m.thumb || '')) im.src = m.thumb; return el('div', {className: 'sv'}, im, el('b', {textContent: m.nome}), btn('Abrir', () => openModel(m)), del); }));
+    const im = el('img', {alt: ''}); if (/^data:image\//.test(m.thumb || '')) im.src = m.thumb; return el('div', {className: 'sv'}, im, el('b', {textContent: m.nome}), btn('Abrir', () => openModel(m)), del); };
+  if (!SITE) return $('saved').replaceChildren(...models.map(linha));
+  drawGrupos(); const abertos = new Set([...$('saved').querySelectorAll('details[open]')].map(d => d.dataset.g)), ordem = m => m.criado || m.em;
+  const caixa = (g, ms) => { const d = el('details', {className: 'gr', open: abertos.has(g?.id || '') || (g ? g.id === grupoId : true)}, el('summary', {}, el('b', {textContent: g ? g.nome : 'Sem festa'}), el('span', {textContent: ms.length === 1 ? '1 modelo' : ms.length + ' modelos'})), ...ms.sort((a, b) => ordem(a) - ordem(b)).map(linha)); d.dataset.g = g?.id || '';
+    if (g) d.append(el('div', {className: 'btns'}, btn('Novo modelo aqui', () => novoEm(g)), ...(g.link ? [btn('Ver link', () => mostraLink(g, 'Link da festa'))] : []), btn('Renomear', () => pedeGrupo(g)), ...(ms.length ? [] : [btn('Apagar festa', async () => { try { await nuvem.apagarGrupo(g.id); grupos = grupos.filter(x => x !== g); if (grupoId === g.id) grupoId = null; listModels(); } catch (e) { say(e.pt); } })])));
+    return d; };
+  const soltos = models.filter(m => !grupos.some(g => g.id === m.grupo));
+  $('saved').replaceChildren(...[...grupos].sort((a, b) => b.em - a.em).map(g => caixa(g, models.filter(m => m.grupo === g.id))), ...(soltos.length ? [caixa(null, soltos)] : []));
 }
 async function store(asNew) {
   if (SITE && !nuvem.temSenha()) return comSenha(() => store(asNew));
   if (!ready) return say('Seus modelos ainda estão abrindo. Tente em alguns segundos.');
-  const b = asNew ? $('saveNew') : $('save'); await job(b, 'Salvando…', () => gravar(asNew));
+  const b = asNew ? $('saveNew') : $('save'); if (SITE && !grupoAtual()) return pedeGrupo(null, () => store(asNew)); await job(b, 'Salvando…', () => gravar(asNew));
 }
+const tipoDe = s => s.kind + ':' + (s.kind === 'caixa' ? s.box : s.mug), nomeTipo = s => s.kind === 'caixa' ? BOXES[s.box].n : 'Caneca ' + MUGS[s.mug].n.toLowerCase();
 async function gravar(asNew) {
-    const id = !asNew && currentId || uid(), nome = $('nome').value.trim() || (isBox() ? 'Caixa sem nome' : 'Caneca sem nome'), files = {};
-    const t = shot(240, 240, {...view}), thumb = t.toDataURL('image/jpeg', .72);
+    let antes = !asNew && models.find(m => m.id === currentId), nome = $('nome').value.trim();
+    // Outro molde ou outra caneca vira um modelo novo, para nunca apagar o que já estava salvo.
+    if (SITE && antes) { const tipo = antes.tipo || tipoDe(JSON.parse((await nuvem.modelo(antes.id)).state)); if (tipo !== tipoDe(S)) { if (nome === antes.nome) nome = ''; antes = null; } }
+    // Escolher outra festa guarda uma cópia nela; o modelo da primeira festa continua lá.
+    if (SITE && antes?.grupo && antes.grupo !== grupoId && grupos.some(g => g.id === antes.grupo)) antes = null;
+    if (SITE && asNew && nome && models.some(m => m.grupo === grupoId && m.nome === nome)) nome += ' 2';
+    const id = antes ? antes.id : (!asNew && !SITE && currentId) || uid(), files = {}; nome ||= nomeTipo(S);
+    const f0 = mug.fold; if (isBox()) mug.setFold(1); const t = shot(240, 240, {...view, yaw: isBox() ? -.55 : view.yaw}), thumb = t.toDataURL('image/jpeg', .72); if (isBox()) mug.setFold(f0);
     for (const k of usedKeys(S)) { const i = imgs.get(k); if (!i) continue; if (SITE) files[k] = await nuvem.subir(i.blob); else if (db) { if (!i.asset) i.asset = (await assets.upload(i.blob)).id; files[k] = i.asset; } else files[k] = i.blob; }
-    const doc = SITE ? await nuvem.salvar(id, {nome, state: JSON.stringify(S), files, thumb}) : {nome, state: JSON.stringify(S), files, thumb, em: Date.now()};
-    if (db) await db.doc('modelos/' + id).set(doc); else { if (!SITE) await idbDo('modelos', 'readwrite', s => s.put({id, ...doc}, id)); models = [...models.filter(m => m.id !== id), {id, ...doc}]; listModels(); }
-    currentId = id; $('nome').value = nome; saveDraft(); drawLink(); say('Modelo salvo: ' + nome);
+    const state = JSON.stringify(S), doc = SITE ? await nuvem.salvar(id, {nome, state, files, thumb, grupo: grupoId, tipo: tipoDe(S), marca: nuvem.marca(state + nome)}) : {nome, state, files, thumb, em: Date.now()};
+    if (SITE && antes?.link && !doc.link) grupos = await nuvem.grupos();
+    if (db) await db.doc('modelos/' + id).set(doc); else { if (!SITE) await idbDo('modelos', 'readwrite', s => s.put({id, ...doc}, id)); models = [...models.filter(m => m.id !== id), {id, ...doc}]; }
+    currentId = id; $('nome').value = nome; if (!db) listModels(); saveDraft(); drawLink(); say('Modelo salvo: ' + nome + (SITE ? ', em ' + grupoAtual().nome : ''));
 }
 $('save').onclick = () => store(false); $('saveNew').onclick = () => store(true);
 // Lê a imagem guardada na conta; se a leitura direta falhar, passa por uma <img>.
@@ -523,18 +538,33 @@ async function cloudBlob(id) {
   const i = await new Promise((ok, no) => { const q = new Image(); q.crossOrigin = 'anonymous'; q.onload = () => ok(q); q.onerror = no; q.src = '/_blob/' + id; });
   const c = document.createElement('canvas'); c.width = i.naturalWidth; c.height = i.naturalHeight; c.getContext('2d').drawImage(i, 0, 0); return toBlob(c);
 }
+async function carrega(files) { for (const [k, f] of Object.entries(files || {})) if (!imgs.has(k)) { const b = f instanceof Blob ? f : SITE ? await nuvem.baixar(f) : await cloudBlob(f); imgs.set(k, {el: await toImg(b), blob: b, asset: f instanceof Blob ? undefined : f}); } }
 async function openModel(m) {
   say('Abrindo ' + m.nome + '…');
   try { if (SITE && !m.state) m = {...m, ...await nuvem.modelo(m.id)};
-    for (const [k, f] of Object.entries(m.files || {})) if (!imgs.has(k)) { const b = f instanceof Blob ? f : SITE ? await nuvem.baixar(f) : await cloudBlob(f); imgs.set(k, {el: await toImg(b), blob: b, asset: f instanceof Blob ? undefined : f}); } }
-  catch { return say('Não consegui abrir as imagens desse modelo. Confira a internet e tente de novo.'); }
-  const v = JSON.parse(m.state); stash[S.kind] = JSON.stringify(S); S = {...fresh(v.kind), ...v}; currentId = m.id; $('nome').value = m.nome; sel = null; refreshAll(); commit(); say('Modelo aberto: ' + m.nome);
+    await carrega(m.files); }
+  catch (e) { console.error(e); return say('Não consegui abrir as imagens desse modelo. Confira a internet e tente de novo.'); }
+  const v = JSON.parse(m.state); stash[S.kind] = JSON.stringify(S); S = {...fresh(v.kind), ...v}; currentId = m.id; if (m.id) grupoId = m.grupo || null; $('nome').value = m.nome; sel = null; refreshAll(); commit(); if (SITE) listModels(); say('Modelo aberto: ' + m.nome);
 }
 
 /* ---------- link do cliente ---------- */
-const dlg = $('dlg'), atual = () => SITE && models.find(m => m.id === currentId), estado = () => nuvem.marca(JSON.stringify(S) + $('nome').value.trim());
+const dlg = $('dlg'), grupoAtual = () => SITE && grupos.find(g => g.id === grupoId), estado = () => nuvem.marca(JSON.stringify(S) + $('nome').value.trim());
 const linkDe = m => location.origin + '/c/' + m.link;
-function drawLink() { const m = atual(), b = $('lk'), novo = m?.link && m.linkMarca !== estado(); b.textContent = !SITE ? 'Link do cliente' : m?.link ? 'Atualizar link' : 'Gerar link'; b.classList.toggle('novo', !!novo); b.title = novo ? 'Há mudanças que o cliente ainda não vê' : ''; $('lkVer').hidden = !m?.link; }
+const salvo = () => { const m = models.find(m => m.id === currentId); return !!m && m.grupo === grupoId && m.marca === estado(); };
+const mudou = g => { const ms = models.filter(m => m.grupo === g.id), p = g.pub || {}; return !salvo() || g.linkNome !== g.nome || ms.length !== Object.keys(p).length || ms.some(m => p[m.id] !== m.em); };
+function drawLink() { const g = grupoAtual(), b = $('lk'), novo = g?.link && mudou(g); b.textContent = !SITE ? 'Link do cliente' : g?.link ? 'Atualizar link' : 'Gerar link'; b.classList.toggle('novo', !!novo); b.title = novo ? 'Há mudanças que o cliente ainda não vê' : ''; $('lkVer').hidden = !g?.link; }
+function drawGrupos() { $('grW').hidden = !SITE; const s = $('grupo'); s.replaceChildren(new Option('Escolha a festa', ''), ...[...grupos].sort((a, b) => b.em - a.em).map(g => new Option(g.nome, g.id)), new Option('+ Nova festa…', '+')); s.value = grupoAtual() ? grupoId : ''; }
+$('grupo').onchange = e => { const v = e.target.value; if (v === '+') { drawGrupos(); pedeGrupo(); return; } grupoId = v || null; saveDraft(); listModels(); if (currentId && v) say('Toque em Salvar para guardar este modelo em ' + grupoAtual().nome + '.'); };
+/** Cria ou renomeia uma festa; sem festa escolhida, também deixa escolher uma que já existe. */
+function pedeGrupo(g, depois) {
+  const i = el('input', {type: 'text', required: true, maxLength: 60, value: g?.nome || '', placeholder: 'Ex.: Festa da Cecília'}), av = nota(g ? '' : 'Os modelos salvos ficam juntos na festa, e o cliente vê todos no mesmo link.'), ok = el('button', {className: 'btn main', textContent: g ? 'Renomear' : 'Criar festa'});
+  const f = el('form', {}, av, el('label', {}, g ? 'Nome da festa' : 'Nome da nova festa', i), el('div', {className: 'btns'}, ok, fecha()));
+  f.onsubmit = async e => { e.preventDefault(); if (!i.value.trim()) return; ok.disabled = true; try { const n = await nuvem.grupo(g?.id || uid(), i.value.trim()); grupos = [...grupos.filter(x => x.id !== n.id), n]; if (!g) grupoId = n.id; saveDraft(); listModels(); dlg.close(); depois?.(); } catch (x) { av.textContent = x.pt; ok.disabled = false; } };
+  const ja = !g && depois && grupos.length ? [nota('Ou guarde em uma festa que já existe:'), el('div', {className: 'btns'}, ...grupos.map(x => btn(x.nome, () => { grupoId = x.id; saveDraft(); listModels(); dlg.close(); depois(); })))] : [];
+  abreDlg(g ? 'Renomear festa' : depois ? 'Em qual festa guardar?' : 'Nova festa', f, ...ja); i.focus();
+}
+/** Começa outro modelo na mesma festa, com a arte atual como ponto de partida. */
+function novoEm(g) { if (grupoId === g.id && currentId && !salvo()) return say('Salve o modelo atual antes de começar outro.'); grupoId = g.id; currentId = null; $('nome').value = ''; saveDraft(); listModels(); document.querySelector('[data-t=caneca]').click(); say('Novo modelo em ' + g.nome + '. Escolha a caixa ou a caneca e ajuste a arte.'); }
 function abreDlg(titulo, ...nos) { dlg.replaceChildren(el('h2', {textContent: titulo}), ...nos); if (!dlg.open) dlg.showModal(); }
 const nota = t => el('p', {className: 'note', textContent: t}), fecha = () => btn('Fechar', () => dlg.close());
 async function comSenha(depois) {
@@ -547,37 +577,46 @@ async function comSenha(depois) {
 function mostraLink(m, titulo) {
   const u = linkDe(m), c = el('button', {type: 'button', className: 'btn main', textContent: 'Copiar link'}); const i = el('input', {type: 'text', readOnly: true, value: u}); i.setAttribute('aria-label', 'Link do cliente');
   c.onclick = async () => { try { await navigator.clipboard.writeText(u); } catch { i.select(); document.execCommand('copy'); } c.textContent = 'Copiado'; setTimeout(() => { c.textContent = 'Copiar link'; }, 2000); };
-  const d = btn('Desativar link', async () => { if (d.textContent === 'Desativar link') { d.textContent = 'O cliente deixa de ver. Desativar?'; return; } d.disabled = true; try { const r = await nuvem.desativar(m.id); models = [...models.filter(x => x.id !== m.id), r]; listModels(); dlg.close(); say('Link desativado.'); } catch (e) { say(e.pt); d.disabled = false; } });
-  abreDlg(titulo, nota('O cliente vê o modelo em 3D e pode girar, mas não edita nem baixa. O endereço é sempre o mesmo: mudou a arte, clique em Atualizar link.'), i, el('div', {className: 'btns'}, c, el('a', {className: 'btn', href: u, target: '_blank', rel: 'noopener', textContent: 'Ver como o cliente'}), fecha()), d);
+  const d = btn('Desativar link', async () => { if (d.textContent === 'Desativar link') { d.textContent = 'O cliente deixa de ver. Desativar?'; return; } d.disabled = true; try { const r = await nuvem.desativar(m.id); grupos = [...grupos.filter(x => x.id !== m.id), r]; listModels(); dlg.close(); say('Link desativado.'); } catch (e) { say(e.pt); d.disabled = false; } });
+  abreDlg(titulo, nota(`${m.nome}: ${Object.keys(m.pub || {}).map(k => models.find(x => x.id === k)?.nome).filter(Boolean).join(', ') || 'clique em Atualizar link'}.`), nota('O cliente troca de modelo pelas setas e gira em 3D, mas não edita nem baixa. Mudou algo? Clique em Atualizar link: o endereço é sempre o mesmo.'), i, el('div', {className: 'btns'}, c, el('a', {className: 'btn', href: u, target: '_blank', rel: 'noopener', textContent: 'Ver como o cliente'}), fecha()), d);
 }
 /** Imagens menores para o cliente: abrem rápido e não servem para imprimir. */
-async function leves(max) { const o = {}; for (const k of usedKeys(S)) { const im = imgs.get(k)?.el; if (!im) continue; const s = Math.min(1, max / Math.max(im.naturalWidth, im.naturalHeight)), c = document.createElement('canvas'); c.width = Math.max(1, Math.round(im.naturalWidth * s)); c.height = Math.max(1, Math.round(im.naturalHeight * s)); const g = c.getContext('2d'); g.imageSmoothingQuality = 'high'; g.drawImage(im, 0, 0, c.width, c.height); o[k] = c.toDataURL('image/webp', .88); if (!o[k].startsWith('data:image/webp')) o[k] = c.toDataURL('image/png'); } return o; }
+async function leves(max, s0 = S) { const o = {}; for (const k of usedKeys(s0)) { const im = imgs.get(k)?.el; if (!im) continue; const s = Math.min(1, max / Math.max(im.naturalWidth, im.naturalHeight)), c = document.createElement('canvas'); c.width = Math.max(1, Math.round(im.naturalWidth * s)); c.height = Math.max(1, Math.round(im.naturalHeight * s)); const g = c.getContext('2d'); g.imageSmoothingQuality = 'high'; g.drawImage(im, 0, 0, c.width, c.height); o[k] = c.toDataURL('image/webp', .88); if (!o[k].startsWith('data:image/webp')) o[k] = c.toDataURL('image/png'); } return o; }
 async function enviar() {
   if (!nuvem.temSenha()) return comSenha(enviar); if (!ready) return say('Seus modelos ainda estão abrindo. Tente em alguns segundos.');
-  let m = null; const tinha = !!atual()?.link; await job($('lk'), tinha ? 'Atualizando o link…' : 'Gerando o link…', async () => {
-    await gravar(false); let files; for (const px of [1600, 1200, 900, 600]) { files = await leves(px); if (JSON.stringify(files).length < 3.4e6) break; }
+  if (!grupoAtual()) return pedeGrupo(null, enviar);
+  let g = null; const tinha = !!grupoAtual().link; await job($('lk'), tinha ? 'Atualizando o link…' : 'Gerando o link…', async () => {
+    if (!salvo()) await gravar(false); const pub = grupoAtual().pub || {}, falta = models.filter(m => m.grupo === grupoId && pub[m.id] !== m.em); let n = 0;
+    for (const m of falta) { say(`Enviando ${m.nome} (${++n} de ${falta.length})…`); let s0 = S; if (m.id !== currentId) { const d = await nuvem.modelo(m.id); s0 = JSON.parse(d.state); await carrega(d.files); }
+      let files; for (const px of [1600, 1200, 900, 600]) { files = await leves(px, s0); if (JSON.stringify(files).length < 3.4e6) break; } await nuvem.item(grupoId, {modelo: m.id, state: JSON.stringify(s0), files}); }
     const f0 = mug.fold; if (isBox()) mug.setFold(1); const capa = shot(1200, 630, {...view, yaw: isBox() ? -.55 : view.yaw}).toDataURL('image/jpeg', .8); if (isBox()) mug.setFold(f0);
-    m = await nuvem.publicar(currentId, {nome: $('nome').value.trim(), state: JSON.stringify(S), files, capa, marca: estado()}); models = [...models.filter(x => x.id !== m.id), m]; listModels(); say(tinha ? 'Link atualizado. O cliente já vê esta versão.' : 'Link criado.');
-  }); if (m) mostraLink(m, tinha ? 'Link atualizado' : 'Link pronto para enviar');
+    g = await nuvem.publicar(grupoId, {capa}); grupos = [...grupos.filter(x => x.id !== g.id), g]; listModels(); say(tinha ? 'Link atualizado. O cliente já vê esta versão.' : 'Link criado.');
+  }); if (g) mostraLink(g, tinha ? 'Link atualizado' : 'Link pronto para enviar');
 }
 $('lk').onclick = () => SITE ? enviar() : abreDlg('Link do cliente', nota('Os links são gerados no simulador do site, que é igual a este. Para continuar de onde parou, baixe este modelo, abra o site e toque em “Abrir modelo do computador”, em Meus modelos.'), el('div', {className: 'btns'}, btn('1. Baixar este modelo', () => $('expo').click()), el('a', {className: 'btn main', href: nuvem.ENDERECO, target: '_blank', rel: 'noopener', textContent: '2. Abrir o site'}), fecha()));
-$('lkVer').onclick = () => mostraLink(atual(), 'Link do cliente');
+$('lkVer').onclick = () => mostraLink(grupoAtual(), 'Link da festa');
 $('nome').addEventListener('input', drawLink);
 // Modelo inteiro em um arquivo, para levar deste simulador para o site.
 $('expo').onclick = e => job(e.target, 'Preparando o modelo…', async () => { const files = {}; for (const k of usedKeys(S)) { const i = imgs.get(k); if (i) files[k] = await nuvem.paraUrl(i.blob); } await give(new Blob([JSON.stringify({simulador: 1, nome: $('nome').value, state: JSON.stringify(S), files})], {type: 'application/json'}), slug() + '-modelo.json'); });
 $('impo').onchange = async e => { const f = e.target.files[0]; e.target.value = ''; if (!f) return; try { const j = JSON.parse(await f.text()); if (!j.simulador) throw 0; const files = {}; for (const [k, u] of Object.entries(j.files)) files[k] = nuvem.deUrl(u); await openModel({id: null, nome: String(j.nome || ''), state: j.state, files}); drawLink(); } catch { say('Este arquivo não é um modelo do simulador.'); } };
 
 async function abreCliente() {
-  try { const r = await nuvem.doCliente(MODELO); for (const [k, u] of Object.entries(r.files)) imgs.set(k, {el: await toImg(nuvem.deUrl(u))}); const v = JSON.parse(r.state); S = {...fresh(v.kind), ...v}; $('titulo').textContent = r.nome || 'Seu modelo em 3D';
-    refreshAll(); fit(); $('load').remove(); await document.fonts.ready; if (isBox()) setTimeout(() => $('fold').click(), 900);
+  try { const r = await nuvem.doCliente(MODELO), itens = r.itens || [{id: '', nome: r.nome}], guardados = new Map(), chave = 'item-' + MODELO; let n = 0, vez = 0;
+    try { n = Math.max(0, itens.findIndex(x => x.id === sessionStorage.getItem(chave))); } catch {}
+    const pega = i => { const x = itens[i]; if (!guardados.has(i)) guardados.set(i, (async () => { const d = r.itens ? await nuvem.itemDoCliente(MODELO, x.id) : r; for (const [k, u] of Object.entries(d.files)) if (!imgs.has(k)) imgs.set(k, {el: await toImg(nuvem.deUrl(u))}); return JSON.parse(d.state); })().catch(e => { guardados.delete(i); throw e; })); return guardados.get(i); };
+    const mostra = async i => { const esta = ++vez, v = await pega(i); if (esta !== vez) return; n = i; S = {...fresh(v.kind), ...structuredClone(v)}; sel = null; setSpin(false); foldTo = 0; view.yaw = isBox() ? 0 : .42; goal = null; refreshAll(); if (isBox()) mug.setFold(0); setFold(0); fit();
+      $('itNome').textContent = itens[i].nome; $('itN').textContent = `${i + 1} de ${itens.length}`; try { sessionStorage.setItem(chave, itens[i].id); } catch {}
+      if (isBox()) setTimeout(() => { if (esta === vez && !foldTo) $('fold').click(); }, 900); if (itens.length > 1) pega((i + 1) % itens.length).catch(() => {}); };
+    $('titulo').textContent = r.nome || 'Seu modelo em 3D'; await mostra(n); $('load').remove();
+    if (itens.length > 1) { $('itens').hidden = false; document.body.classList.add('varios'); const vai = async d => { const i = (n + d + itens.length) % itens.length; $('itNome').textContent = 'Abrindo…'; try { await mostra(i); } catch { $('itNome').textContent = 'Sem internet. Tente de novo.'; } }; $('ante').onclick = () => vai(-1); $('prox').onclick = () => vai(1); addEventListener('keydown', e => { if (e.key === 'ArrowLeft') vai(-1); if (e.key === 'ArrowRight') vai(1); }); }
     addEventListener('visibilitychange', async () => { if (document.hidden) return; try { if ((await nuvem.versao(MODELO)).em !== r.em) location.reload(); } catch {} });
-  } catch (e) { $('load').textContent = e.status === 404 || e.status === 400 ? 'Este link não está mais ativo. Peça um novo para a Amor em Topo.' : 'Não consegui abrir o modelo. Confira a internet e recarregue a página.'; document.body.classList.add('erro'); }
+  } catch (e) { console.error(e); $('load').textContent = e.status === 404 || e.status === 400 ? 'Este link não está mais ativo. Peça um novo para a Amor em Topo.' : 'Não consegui abrir o modelo. Confira a internet e recarregue a página.'; document.body.classList.add('erro'); }
 }
 
 /* ---------- início ---------- */
 if (MODELO) await abreCliente(); else {
 const d0 = await idbDo('rascunho', 'readonly', s => s.get('atual'));
-if (d0?.state) { try { for (const [k, f] of Object.entries(d0.files)) imgs.set(k, {el: await toImg(f.blob), blob: f.blob, asset: f.asset}); const v = JSON.parse(d0.state); S = {...fresh(v.kind), ...v}; if (d0.other) stash[JSON.parse(d0.other).kind] = d0.other; currentId = d0.id; $('nome').value = d0.nome || ''; } catch { S = structuredClone(BASE); applyTemplate(TEMPLATES[0]); } }
+if (d0?.state) { try { for (const [k, f] of Object.entries(d0.files)) imgs.set(k, {el: await toImg(f.blob), blob: f.blob, asset: f.asset}); const v = JSON.parse(d0.state); S = {...fresh(v.kind), ...v}; if (d0.other) stash[JSON.parse(d0.other).kind] = d0.other; currentId = d0.id; grupoId = d0.grupo || null; $('nome').value = d0.nome || ''; } catch { S = structuredClone(BASE); applyTemplate(TEMPLATES[0]); } }
 else applyTemplate(TEMPLATES[0]);
 refreshAll(); drawTpls(); fit(); hist = [JSON.stringify(S)]; hi = 0; $('undo').disabled = $('redo').disabled = true; $('load').remove();
 loadFonts(true); openStore(); }

@@ -15,8 +15,9 @@ export const senhaCriada = async () => (await pede('senha')).criada;
 export async function entrar(s, criar) { const antes = senha; senha = s; try { await pede('senha', {m: 'POST', json: criar ? {criar: true, senha: s} : {}}); guarda(s); } catch (e) { senha = antes; throw e; } }
 export const lista = () => pede('modelos'), modelo = id => pede('modelo', {id}), apagar = id => pede('modelo', {m: 'DELETE', id});
 export const salvar = (id, json) => pede('modelo', {m: 'PUT', id, json});
-export const publicar = (id, json) => pede('link', {m: 'PUT', id, json}), desativar = id => pede('link', {m: 'DELETE', id});
-export const doCliente = id => pede('link', {id}), versao = id => pede('link', {id, extra: '&v=1'});
+export const grupos = () => pede('grupos'), grupo = (id, nome) => pede('grupo', {m: 'PUT', id, json: {nome}}), apagarGrupo = id => pede('grupo', {m: 'DELETE', id});
+export const item = (id, json) => pede('grupoitem', {m: 'PUT', id, json}), publicar = (id, json) => pede('grupolink', {m: 'PUT', id, json}), desativar = id => pede('grupolink', {m: 'DELETE', id});
+export const doCliente = id => pede('link', {id}), itemDoCliente = (id, item) => pede('link', {id, extra: '&item=' + encodeURIComponent(item)}), versao = id => pede('link', {id, extra: '&v=1'});
 // Imagem original em partes de 3,5 MB; a mesma imagem não é enviada duas vezes.
 const PARTE = 3.5e6, feitas = new Map();
 export async function subir(blob) {
