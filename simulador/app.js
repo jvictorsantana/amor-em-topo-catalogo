@@ -407,7 +407,7 @@ function pressed() { $('mugs').querySelectorAll('button').forEach(b => b.setAttr
 const cm = v => v.toLocaleString('pt-BR');
 const paper = () => { const a = Math.max(S.pw, S.ph), b = Math.min(S.pw, S.ph), f = [['A4', 29.7, 21], ['A3', 42, 29.7]].find(q => a <= q[1] - .6 && b <= q[2] - .4); return f || ['sob medida', a + 2, b + 2]; };
 function notes() { if (isBox()) { const p = paper(), t = `Molde aberto: ${cm(Math.round(S.pw * 10) / 10)} × ${cm(Math.round(S.ph * 10) / 10)} cm.`; $('edNote').textContent = 'Toque em um lado e envie a imagem, ou arraste a arte para onde quiser.';
-    $('netNote').textContent = t + (p[0] === 'A4' ? ' Cabe em uma folha A4.' : p[0] === 'A3' ? ' Não cabe na A4: diminua as medidas ou use folha A3.' : ' Maior que a A3: diminua as medidas.'); $('bxNote').textContent = `Na Silhouette, o PNG (desenho) e o DXF (corte) têm os dois ${medida().map(v => cm(Math.round(v * 10) / 10)).join(' × ')} cm. Se um abrir diferente, digite essa largura com o cadeado fechado e centralize um sobre o outro. O PDF sai em folha ${p[0]}: imprima em “tamanho real” (100%).`; return; }
+    $('netNote').textContent = t + (p[0] === 'A4' ? ' Cabe em uma folha A4.' : p[0] === 'A3' ? ' Não cabe na A4: diminua as medidas ou use folha A3.' : ' Maior que a A3: diminua as medidas.'); $('bxNote').textContent = `Só a caixa aberta mede ${medida().map(v => cm(Math.round(v * 10) / 10)).join(' × ')} cm. Com apliques a folha fica maior: a medida certa está no nome do arquivo. O PDF sai em folha ${p[0]}: imprima em “tamanho real” (100%).`; return; }
   const n = Math.min(3, Math.max(1, Math.floor(28.7 / S.ph))); [...$('nA4').options].forEach(o => o.disabled = +o.value > n); if (+$('nA4').value > n) $('nA4').value = n;
   $('edNote').textContent = `Área de ${cm(S.pw)} × ${cm(S.ph)} cm.` + (sides().length > 1 ? ' As linhas marcam o centro de cada lado da caneca.' : '');
   $('prNote').textContent = `A arte sai com ${cm(S.pw)} × ${cm(S.ph)} cm. Imprima o PDF em “tamanho real” (100%), sem ajustar à página.` + (S.pw > 20.4 ? ' Como passa da largura do A4, ela vai deitada na folha.' : ''); }
@@ -490,25 +490,29 @@ function contorno(l) {
     out.push(rdp(m.slice(0, h + 1)).slice(0, -1).concat(rdp(m.slice(h).concat([m[0]]))).map(([x, y]) => [(x - 1) / k, (y - 1) / k])); }
   return out;
 }
-// Desenho e corte no mesmo arquivo, com os apliques. A Silhouette lê SVG a 72 pontos por polegada.
-const FOLHA = [18.4, 25.4]; // área que cabe entre as marcas de registro
-$('bSvg').onclick = e => job(e.target, 'Preparando o arquivo…', async () => {
-  const n = netFinal(), k = 72 / 2.54, f = v => (v * k).toFixed(2), cam = (l, dx = 0, dy = 0) => 'M' + l.map(([x, y]) => f(x + dx) + ' ' + f(y + dy)).join('L');
-  // Dobra em tracinhos de verdade (2 mm sim, 2 mm não), para a lâmina não cortar a dobra inteira.
-  const pic = l => l.slice(1).map((b, i) => { const a = l[i], t = Math.hypot(b[0] - a[0], b[1] - a[1]), at = d => f(a[0] + (b[0] - a[0]) * d / t) + ' ' + f(a[1] + (b[1] - a[1]) * d / t); let s = ''; for (let d = .2; d < t - .1; d += .4) s += 'M' + at(d) + 'L' + at(Math.min(d + .2, t)); return s; }).join('');
-  const img = async (c, x, y, w, h) => `<image x="${f(x)}" y="${f(y)}" width="${f(w)}" height="${f(h)}" preserveAspectRatio="none" xlink:href="${await nuvem.paraUrl(await toBlob(c))}"/>`;
-  const caixa = {w: n.w, h: n.h, img: [await img(gira(netCanvas(false)), 0, 0, n.w, n.h)], cut: n.cuts.map(l => cam(l)), fold: n.folds.map(pic)}, larg = Math.max(n.w, FOLHA[0]);
-  // Os apliques vão em fileiras embaixo da caixa; o que não couber vai para outra folha.
-  const folhas = [caixa]; let F = caixa, x = 0, y = n.h + .5, row = 0;
-  for (const l of S.layers.filter(l => l.up)) { const u = upCanvas(l, 300 / 2.54); if (x && x + u.w > larg) { x = 0; y += row + .4; row = 0; } if (y + u.h > FOLHA[1] && (F === caixa || y)) { F = {w: 0, h: 0, img: [], cut: [], fold: []}; folhas.push(F); x = y = row = 0; }
-    F.img.push(await img(u.canvas, x, y, u.w, u.h)); F.cut.push(...contorno(l).map(c => cam([...c, c[0]], x, y))); F.w = Math.max(F.w, x + u.w); F.h = Math.max(F.h, y + u.h); x += u.w + .4; row = Math.max(row, u.h); }
-  for (const [i, p] of folhas.entries()) { const W = f(p.w), H = f(p.h), g = (id, cor, ls) => ls.length ? `<g id="${id}" fill="none" stroke="${cor}" stroke-width="0.5">${ls.map(d => `<path d="${d}"/>`).join('')}</g>` : '';
-    await give(new Blob([`<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="${W}pt" height="${H}pt" viewBox="0 0 ${W} ${H}">${p.img.join('')}${g('CORTE', '#ff0000', p.cut)}${g('VINCO', '#0000ff', p.fold)}</svg>`], {type: 'image/svg+xml'}), slug() + (folhas.length > 1 ? '-folha' + (i + 1) : '') + '-desenho-e-corte-' + [p.w, p.h].map(v => v.toFixed(1).replace('.', ',')).join('x') + 'cm.svg'); }
-});
-// Apliques em fundo transparente: a Silhouette cria o contorno de corte sozinha ao abrir.
-$('bUps').onclick = e => job(e.target, 'Preparando os apliques…', async () => { const k = 300 / 2.54, us = S.layers.filter(l => l.up).map(l => upCanvas(l, k)); let x = 0, y = 0, row = 0, w = 0; const at = us.map(u => { if (x && x + u.w > 18) { x = 0; y += row + .6; row = 0; } const p = [x, y]; x += u.w + .6; row = Math.max(row, u.h); w = Math.max(w, p[0] + u.w); return p; }), c = document.createElement('canvas'), h = y + row; c.width = Math.round(w * k); c.height = Math.round(h * k); const g = c.getContext('2d'); us.forEach((u, i) => g.drawImage(u.canvas, at[i][0] * k, at[i][1] * k));
-  await give(await pngWithDpi(await toBlob(c), 300), slug() + '-apliques-' + [w, h].map(v => v.toFixed(1).replace('.', ',')).join('x') + 'cm.png'); });
-$('bDxf').onclick = e => job(e.target, 'Preparando o corte…', async () => { await give(dxf(netFinal()), slug() + '-corte' + rotulo() + '.dxf'); });
+// Folhas para a Silhouette grátis, que não abre SVG: a caixa recortada bem na linha de corte e os apliques embaixo.
+// Fora do corte fica transparente, e a Silhouette cria a linha de corte sozinha ao abrir o PNG.
+const FOLHA = [18.4, 25.4], K3 = 300 / 2.54; // área que cabe entre as marcas de registro
+function caixaExata() {
+  const c = gira(netCanvas(false)), g = c.getContext('2d'); g.setTransform(1, 0, 0, 1, 0, 0); g.setLineDash([]); const n = netFinal(), m = document.createElement('canvas'); m.width = c.width; m.height = c.height; const q = m.getContext('2d');
+  for (const l of n.cuts) { l.forEach(([x, y], i) => q[i ? 'lineTo' : 'moveTo'](x * K3, y * K3)); q.closePath(); } q.fill('evenodd');
+  // Tracinho claro só nas pontas de cada dobra, para saber onde vincar sem riscar a arte.
+  g.strokeStyle = '#8a8a8a'; g.lineWidth = 2; for (const [a, b] of n.folds) { const t = Math.hypot(b[0] - a[0], b[1] - a[1]), d = Math.min(.3, t / 4) / t, at = u => [(a[0] + (b[0] - a[0]) * u) * K3, (a[1] + (b[1] - a[1]) * u) * K3]; for (const [u, v] of [[0, d], [1 - d, 1]]) { g.beginPath(); g.moveTo(...at(u)); g.lineTo(...at(v)); g.stroke(); } }
+  g.globalCompositeOperation = 'destination-in'; g.drawImage(m, 0, 0); return c;
+}
+function folhas() {
+  const n = netFinal(), F0 = {w: n.w, h: n.h, itens: [{c: null, x: 0, y: 0}], cuts: [...n.cuts], folds: n.folds}, out = [F0], larg = Math.max(n.w, FOLHA[0]); let F = F0, x = 0, y = n.h + .5, row = 0;
+  for (const l of S.layers.filter(l => l.up)) { const u = upCanvas(l, K3); if (x && x + u.w > larg) { x = 0; y += row + .4; row = 0; } if (y + u.h > FOLHA[1] && (F === F0 || y)) { F = {w: 0, h: 0, itens: [], cuts: [], folds: []}; out.push(F); x = y = row = 0; }
+    const dx = x, dy = y, cs = contorno(l), ug = u.canvas.getContext('2d');
+    // Vãos pequenos entre as letras ficam brancos, senão a Silhouette cortaria furinhos.
+    ug.setTransform(1, 0, 0, 1, 0, 0); ug.globalCompositeOperation = 'destination-over'; ug.fillStyle = '#fff'; for (const c of cs) { ug.beginPath(); c.forEach(([a, b], i) => ug[i ? 'lineTo' : 'moveTo'](a * K3, b * K3)); ug.fill(); }
+    F.itens.push({c: u.canvas, x, y}); F.cuts.push(...cs.map(c => [...c, c[0]].map(([a, b]) => [a + dx, b + dy]))); F.w = Math.max(F.w, x + u.w); F.h = Math.max(F.h, y + u.h); x += u.w + .4; row = Math.max(row, u.h); }
+  return out;
+}
+const nomeFolha = (fs, i, tipo) => slug() + (fs.length > 1 ? '-folha' + (i + 1) : '') + tipo + [fs[i].w, fs[i].h].map(v => v.toFixed(1).replace('.', ',')).join('x') + 'cm';
+$('bSil').onclick = e => job(e.target, 'Preparando o arquivo…', async () => { const fs = folhas(); fs[0].itens[0].c = caixaExata();
+  for (const [i, p] of fs.entries()) { const c = document.createElement('canvas'); c.width = Math.round(p.w * K3); c.height = Math.round(p.h * K3); const g = c.getContext('2d'); for (const t of p.itens) g.drawImage(t.c, Math.round(t.x * K3), Math.round(t.y * K3)); await give(await pngWithDpi(await toBlob(c), 300), nomeFolha(fs, i, '-silhouette-') + '.png'); } });
+$('bDxf').onclick = e => job(e.target, 'Preparando o corte…', async () => { const fs = folhas(); for (const [i, p] of fs.entries()) await give(dxf(p), nomeFolha(fs, i, '-corte-') + '.dxf'); });
 
 /* ---------- rascunho neste navegador ---------- */
 const idb = new Promise(r => { try { const q = indexedDB.open('canecas', 1); q.onupgradeneeded = () => { q.result.createObjectStore('rascunho'); q.result.createObjectStore('modelos'); }; q.onsuccess = () => r(q.result); q.onerror = () => r(null); } catch { r(null); } });
@@ -587,8 +591,7 @@ const dlg = $('dlg'), grupoAtual = () => SITE && grupos.find(g => g.id === grupo
 const linkDe = m => location.origin + '/c/' + m.link;
 const salvo = () => { const m = models.find(m => m.id === currentId); return !!m && m.grupo === grupoId && m.marca === estado(); };
 const mudou = g => { const ms = models.filter(m => m.grupo === g.id), p = g.pub || {}; return !salvo() || g.linkNome !== g.nome || ms.length !== Object.keys(p).length || ms.some(m => p[m.id] !== m.em); };
-function drawUps() { $('bUps').hidden = !S.layers.some(l => l.up); }
-function drawLink() { drawUps(); const g = grupoAtual(), b = $('lk'), novo = g?.link && mudou(g); b.textContent = !SITE ? 'Link do cliente' : g?.link ? 'Atualizar link' : 'Gerar link'; b.classList.toggle('novo', !!novo); b.title = novo ? 'Há mudanças que o cliente ainda não vê' : ''; $('lkVer').hidden = !g?.link; }
+function drawLink() { const g = grupoAtual(), b = $('lk'), novo = g?.link && mudou(g); b.textContent = !SITE ? 'Link do cliente' : g?.link ? 'Atualizar link' : 'Gerar link'; b.classList.toggle('novo', !!novo); b.title = novo ? 'Há mudanças que o cliente ainda não vê' : ''; $('lkVer').hidden = !g?.link; }
 function drawGrupos() { $('grW').hidden = !SITE; const s = $('grupo'); s.replaceChildren(new Option('Escolha a festa', ''), ...[...grupos].sort((a, b) => b.em - a.em).map(g => new Option(g.nome, g.id)), new Option('+ Nova festa…', '+')); s.value = grupoAtual() ? grupoId : ''; }
 $('grupo').onchange = e => { const v = e.target.value; if (v === '+') { drawGrupos(); pedeGrupo(); return; } grupoId = v || null; saveDraft(); listModels(); if (currentId && v) say('Toque em Salvar para guardar este modelo em ' + grupoAtual().nome + '.'); };
 /** Cria ou renomeia uma festa; sem festa escolhida, também deixa escolher uma que já existe. */
