@@ -1,4 +1,4 @@
 { "rewrites": [ { "source": "/c/:id", "destination": "/api/pagina?id=:id" } ],
-  "functions": { "api/sim.js": { "maxDuration": 30 }, "api/pagina.js": { "maxDuration": 15, "includeFiles": "index.html" } },
+  "functions": { "api/sim.js": { "maxDuration": 30 }, "api/pagina.js": { "maxDuration": 15 } },
   "headers": [ { "source": "/(.*)", "headers": [ { "key": "X-Robots-Tag", "value": "noindex" } ] },
     { "source": "/(.*)\\.(js|css)", "headers": [ { "key": "Cache-Control", "value": "public, max-age=0, must-revalidate" } ] } ] }
