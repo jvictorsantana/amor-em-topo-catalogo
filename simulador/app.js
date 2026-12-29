@@ -473,7 +473,7 @@ $('bPdf').onclick = e => job(e.target, 'Preparando o molde…', async () => {
   if (ups.length) { let pg, x = 1, y = 1, row = 0; for (const l of ups) { const u = upCanvas(l, 300 / 2.54), g = u.canvas.getContext('2d'); g.globalCompositeOperation = 'destination-over'; g.fillStyle = '#fff'; g.fillRect(0, 0, u.canvas.width, u.canvas.height); if (x + u.w > 20) { x = 1; y += row + .5; row = 0; } if (!pg || y + u.h > 28.7) { pg = {w: 21, h: 29.7, items: []}; pages.push(pg); x = y = 1; row = 0; } pg.items.push({jpg: await jpg(u.canvas), pxW: u.canvas.width, pxH: u.canvas.height, x, y, w: u.w, h: u.h}); x += u.w + .5; row = Math.max(row, u.h); } }
   await give(pdf(pages), slug() + '-molde.pdf'); });
 // A base da Portrait tem uns 21 cm de largura: molde deitado sai em pé, igual no PNG e no DXF. A medida vai no nome do arquivo.
-const emPe = () => S.pw > 20 && S.pw > S.ph, medida = () => (emPe() ? [S.ph, S.pw] : [S.pw, S.ph]), rotulo = () => '-' + medida().map(v => v.toFixed(1).replace('.', ',')).join('x') + 'cm';
+const emPe = () => S.pw > 20 && S.pw > S.ph, medida = () => (emPe() ? [S.ph, S.pw] : [S.pw, S.ph]), rotulo = () => '-' + medida().map(v => v.toFixed(2).replace('.', ',')).join('x') + 'cm';
 function gira(c) { if (!emPe()) return c; const d = document.createElement('canvas'); d.width = c.height; d.height = c.width; const g = d.getContext('2d'); g.translate(d.width, 0); g.rotate(Math.PI / 2); g.drawImage(c, 0, 0); return d; }
 const netFinal = () => { const n = N(), v = ([x, y]) => [n.h - y, x]; return emPe() ? {w: n.h, h: n.w, cuts: n.cuts.map(l => l.map(v)), folds: n.folds.map(l => l.map(v))} : n; };
 $('bPng').onclick = e => job(e.target, 'Preparando o molde…', async () => { await give(await pngWithDpi(await toBlob(gira(netCanvas($('lin').checked))), 300), slug() + '-molde' + rotulo() + '.png'); });
@@ -509,7 +509,7 @@ function folhas() {
     F.itens.push({c: u.canvas, x, y}); F.cuts.push(...cs.map(c => [...c, c[0]].map(([a, b]) => [a + dx, b + dy]))); F.w = Math.max(F.w, x + u.w); F.h = Math.max(F.h, y + u.h); x += u.w + .4; row = Math.max(row, u.h); }
   return out;
 }
-const nomeFolha = (fs, i, tipo) => slug() + (fs.length > 1 ? '-folha' + (i + 1) : '') + tipo + [fs[i].w, fs[i].h].map(v => v.toFixed(1).replace('.', ',')).join('x') + 'cm';
+const nomeFolha = (fs, i, tipo) => slug() + (fs.length > 1 ? '-folha' + (i + 1) : '') + tipo + [fs[i].w, fs[i].h].map(v => v.toFixed(2).replace('.', ',')).join('x') + 'cm';
 $('bSil').onclick = e => job(e.target, 'Preparando o arquivo…', async () => { const fs = folhas(); fs[0].itens[0].c = caixaExata();
   for (const [i, p] of fs.entries()) { const c = document.createElement('canvas'); c.width = Math.round(p.w * K3); c.height = Math.round(p.h * K3); const g = c.getContext('2d'); for (const t of p.itens) g.drawImage(t.c, Math.round(t.x * K3), Math.round(t.y * K3)); await give(await pngWithDpi(await toBlob(c), 300), nomeFolha(fs, i, '-silhouette-') + '.png'); } });
 $('bDxf').onclick = e => job(e.target, 'Preparando o corte…', async () => { const fs = folhas(); for (const [i, p] of fs.entries()) await give(dxf(p), nomeFolha(fs, i, '-corte-') + '.dxf'); });
