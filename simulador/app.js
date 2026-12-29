@@ -407,7 +407,7 @@ function pressed() { $('mugs').querySelectorAll('button').forEach(b => b.setAttr
 const cm = v => v.toLocaleString('pt-BR');
 const paper = () => { const a = Math.max(S.pw, S.ph), b = Math.min(S.pw, S.ph), f = [['A4', 29.7, 21], ['A3', 42, 29.7]].find(q => a <= q[1] - .6 && b <= q[2] - .4); return f || ['sob medida', a + 2, b + 2]; };
 function notes() { if (isBox()) { const p = paper(), t = `Molde aberto: ${cm(Math.round(S.pw * 10) / 10)} × ${cm(Math.round(S.ph * 10) / 10)} cm.`; $('edNote').textContent = 'Toque em um lado e envie a imagem, ou arraste a arte para onde quiser.';
-    $('netNote').textContent = t + (p[0] === 'A4' ? ' Cabe em uma folha A4.' : p[0] === 'A3' ? ' Não cabe na A4: diminua as medidas ou use folha A3.' : ' Maior que a A3: diminua as medidas.'); $('bxNote').textContent = `Na Silhouette, o PNG (desenho) e o DXF (corte) devem ter os dois ${medida().map(v => cm(Math.round(v * 10) / 10)).join(' × ')} cm. Se um abrir diferente, digite essa largura com o cadeado fechado e centralize um sobre o outro. O PDF sai em folha ${p[0]}: imprima em “tamanho real” (100%).`; return; }
+    $('netNote').textContent = t + (p[0] === 'A4' ? ' Cabe em uma folha A4.' : p[0] === 'A3' ? ' Não cabe na A4: diminua as medidas ou use folha A3.' : ' Maior que a A3: diminua as medidas.'); $('bxNote').textContent = `Na Silhouette, o PNG (desenho) e o DXF (corte) têm os dois ${medida().map(v => cm(Math.round(v * 10) / 10)).join(' × ')} cm. Se um abrir diferente, digite essa largura com o cadeado fechado e centralize um sobre o outro. O PDF sai em folha ${p[0]}: imprima em “tamanho real” (100%).`; return; }
   const n = Math.min(3, Math.max(1, Math.floor(28.7 / S.ph))); [...$('nA4').options].forEach(o => o.disabled = +o.value > n); if (+$('nA4').value > n) $('nA4').value = n;
   $('edNote').textContent = `Área de ${cm(S.pw)} × ${cm(S.ph)} cm.` + (sides().length > 1 ? ' As linhas marcam o centro de cada lado da caneca.' : '');
   $('prNote').textContent = `A arte sai com ${cm(S.pw)} × ${cm(S.ph)} cm. Imprima o PDF em “tamanho real” (100%), sem ajustar à página.` + (S.pw > 20.4 ? ' Como passa da largura do A4, ela vai deitada na folha.' : ''); }
@@ -474,8 +474,41 @@ $('bPdf').onclick = e => job(e.target, 'Preparando o molde…', async () => {
   await give(pdf(pages), slug() + '-molde.pdf'); });
 // A base da Portrait tem uns 21 cm de largura: molde deitado sai em pé, igual no PNG e no DXF. A medida vai no nome do arquivo.
 const emPe = () => S.pw > 20 && S.pw > S.ph, medida = () => (emPe() ? [S.ph, S.pw] : [S.pw, S.ph]), rotulo = () => '-' + medida().map(v => v.toFixed(1).replace('.', ',')).join('x') + 'cm';
-$('bPng').onclick = e => job(e.target, 'Preparando o molde…', async () => { let c = netCanvas($('lin').checked); if (emPe()) { const d = document.createElement('canvas'); d.width = c.height; d.height = c.width; const g = d.getContext('2d'); g.translate(d.width, 0); g.rotate(Math.PI / 2); g.drawImage(c, 0, 0); c = d; } await give(await pngWithDpi(await toBlob(c), 300), slug() + '-molde' + rotulo() + '.png'); });
-$('bDxf').onclick = e => job(e.target, 'Preparando o corte…', async () => { const n = N(), v = ([x, y]) => [n.h - y, x]; await give(dxf(emPe() ? {w: n.h, h: n.w, cuts: n.cuts.map(l => l.map(v)), folds: n.folds.map(l => l.map(v))} : n), slug() + '-corte' + rotulo() + '.dxf'); });
+function gira(c) { if (!emPe()) return c; const d = document.createElement('canvas'); d.width = c.height; d.height = c.width; const g = d.getContext('2d'); g.translate(d.width, 0); g.rotate(Math.PI / 2); g.drawImage(c, 0, 0); return d; }
+const netFinal = () => { const n = N(), v = ([x, y]) => [n.h - y, x]; return emPe() ? {w: n.h, h: n.w, cuts: n.cuts.map(l => l.map(v)), folds: n.folds.map(l => l.map(v))} : n; };
+$('bPng').onclick = e => job(e.target, 'Preparando o molde…', async () => { await give(await pngWithDpi(await toBlob(gira(netCanvas($('lin').checked))), 300), slug() + '-molde' + rotulo() + '.png'); });
+// Contorno de fora de cada aplique, em cm, tirado do desenho já com a borda branca.
+function contorno(l) {
+  const k = 60, u = upCanvas(l, k), W = u.canvas.width + 2, H = u.canvas.height + 2, d = u.canvas.getContext('2d').getImageData(0, 0, W - 2, H - 2).data, on = (x, y) => x > 0 && y > 0 && x < W - 1 && y < H - 1 && d[((y - 1) * (W - 2) + x - 1) * 4 + 3] > 127, next = new Map(), P = (x, y) => y * (W + 1) + x;
+  const add = (a, b) => { const v = next.get(a); if (v) v.push(b); else next.set(a, [b]); };
+  for (let y = 1; y < H - 1; y++) for (let x = 1; x < W - 1; x++) if (on(x, y)) { if (!on(x, y - 1)) add(P(x, y), P(x + 1, y)); if (!on(x + 1, y)) add(P(x + 1, y), P(x + 1, y + 1)); if (!on(x, y + 1)) add(P(x + 1, y + 1), P(x, y + 1)); if (!on(x - 1, y)) add(P(x, y + 1), P(x, y)); }
+  const out = [];
+  while (next.size) { const s0 = next.keys().next().value; let p = s0; const r = []; do { r.push([p % (W + 1), Math.floor(p / (W + 1))]); const v = next.get(p), q = v.pop(); if (!v.length) next.delete(p); p = q; } while (p !== s0 && next.has(p));
+    let A = 0; r.forEach((a, i) => { const b = r[(i + 1) % r.length]; A += a[0] * b[1] - b[0] * a[1]; }); if (A / 2 < k * k * .04) continue; // buracos e farelos ficam de fora
+    const n = r.length, m = r.map((_, i) => { let x = 0, y = 0; for (let t = -3; t <= 3; t++) { const q = r[(i + t + n) % n]; x += q[0]; y += q[1]; } return [x / 7, y / 7]; }), h = n >> 1;
+    const rdp = l => { const a = l[0], b = l[l.length - 1], L = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1; let mx = 0, mi = 0; for (let i = 1; i < l.length - 1; i++) { const e = Math.abs((b[0] - a[0]) * (l[i][1] - a[1]) - (b[1] - a[1]) * (l[i][0] - a[0])) / L; if (e > mx) { mx = e; mi = i; } } return mx > .4 ? rdp(l.slice(0, mi + 1)).slice(0, -1).concat(rdp(l.slice(mi))) : [a, b]; };
+    out.push(rdp(m.slice(0, h + 1)).slice(0, -1).concat(rdp(m.slice(h).concat([m[0]]))).map(([x, y]) => [(x - 1) / k, (y - 1) / k])); }
+  return out;
+}
+// Desenho e corte no mesmo arquivo, com os apliques. A Silhouette lê SVG a 72 pontos por polegada.
+const FOLHA = [18.4, 25.4]; // área que cabe entre as marcas de registro
+$('bSvg').onclick = e => job(e.target, 'Preparando o arquivo…', async () => {
+  const n = netFinal(), k = 72 / 2.54, f = v => (v * k).toFixed(2), cam = (l, dx = 0, dy = 0) => 'M' + l.map(([x, y]) => f(x + dx) + ' ' + f(y + dy)).join('L');
+  // Dobra em tracinhos de verdade (2 mm sim, 2 mm não), para a lâmina não cortar a dobra inteira.
+  const pic = l => l.slice(1).map((b, i) => { const a = l[i], t = Math.hypot(b[0] - a[0], b[1] - a[1]), at = d => f(a[0] + (b[0] - a[0]) * d / t) + ' ' + f(a[1] + (b[1] - a[1]) * d / t); let s = ''; for (let d = .2; d < t - .1; d += .4) s += 'M' + at(d) + 'L' + at(Math.min(d + .2, t)); return s; }).join('');
+  const img = async (c, x, y, w, h) => `<image x="${f(x)}" y="${f(y)}" width="${f(w)}" height="${f(h)}" preserveAspectRatio="none" xlink:href="${await nuvem.paraUrl(await toBlob(c))}"/>`;
+  const caixa = {w: n.w, h: n.h, img: [await img(gira(netCanvas(false)), 0, 0, n.w, n.h)], cut: n.cuts.map(l => cam(l)), fold: n.folds.map(pic)}, larg = Math.max(n.w, FOLHA[0]);
+  // Os apliques vão em fileiras embaixo da caixa; o que não couber vai para outra folha.
+  const folhas = [caixa]; let F = caixa, x = 0, y = n.h + .5, row = 0;
+  for (const l of S.layers.filter(l => l.up)) { const u = upCanvas(l, 300 / 2.54); if (x && x + u.w > larg) { x = 0; y += row + .4; row = 0; } if (y + u.h > FOLHA[1] && (F === caixa || y)) { F = {w: 0, h: 0, img: [], cut: [], fold: []}; folhas.push(F); x = y = row = 0; }
+    F.img.push(await img(u.canvas, x, y, u.w, u.h)); F.cut.push(...contorno(l).map(c => cam([...c, c[0]], x, y))); F.w = Math.max(F.w, x + u.w); F.h = Math.max(F.h, y + u.h); x += u.w + .4; row = Math.max(row, u.h); }
+  for (const [i, p] of folhas.entries()) { const W = f(p.w), H = f(p.h), g = (id, cor, ls) => ls.length ? `<g id="${id}" fill="none" stroke="${cor}" stroke-width="0.5">${ls.map(d => `<path d="${d}"/>`).join('')}</g>` : '';
+    await give(new Blob([`<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="${W}pt" height="${H}pt" viewBox="0 0 ${W} ${H}">${p.img.join('')}${g('CORTE', '#ff0000', p.cut)}${g('VINCO', '#0000ff', p.fold)}</svg>`], {type: 'image/svg+xml'}), slug() + (folhas.length > 1 ? '-folha' + (i + 1) : '') + '-desenho-e-corte-' + [p.w, p.h].map(v => v.toFixed(1).replace('.', ',')).join('x') + 'cm.svg'); }
+});
+// Apliques em fundo transparente: a Silhouette cria o contorno de corte sozinha ao abrir.
+$('bUps').onclick = e => job(e.target, 'Preparando os apliques…', async () => { const k = 300 / 2.54, us = S.layers.filter(l => l.up).map(l => upCanvas(l, k)); let x = 0, y = 0, row = 0, w = 0; const at = us.map(u => { if (x && x + u.w > 18) { x = 0; y += row + .6; row = 0; } const p = [x, y]; x += u.w + .6; row = Math.max(row, u.h); w = Math.max(w, p[0] + u.w); return p; }), c = document.createElement('canvas'), h = y + row; c.width = Math.round(w * k); c.height = Math.round(h * k); const g = c.getContext('2d'); us.forEach((u, i) => g.drawImage(u.canvas, at[i][0] * k, at[i][1] * k));
+  await give(await pngWithDpi(await toBlob(c), 300), slug() + '-apliques-' + [w, h].map(v => v.toFixed(1).replace('.', ',')).join('x') + 'cm.png'); });
+$('bDxf').onclick = e => job(e.target, 'Preparando o corte…', async () => { await give(dxf(netFinal()), slug() + '-corte' + rotulo() + '.dxf'); });
 
 /* ---------- rascunho neste navegador ---------- */
 const idb = new Promise(r => { try { const q = indexedDB.open('canecas', 1); q.onupgradeneeded = () => { q.result.createObjectStore('rascunho'); q.result.createObjectStore('modelos'); }; q.onsuccess = () => r(q.result); q.onerror = () => r(null); } catch { r(null); } });
@@ -554,7 +587,8 @@ const dlg = $('dlg'), grupoAtual = () => SITE && grupos.find(g => g.id === grupo
 const linkDe = m => location.origin + '/c/' + m.link;
 const salvo = () => { const m = models.find(m => m.id === currentId); return !!m && m.grupo === grupoId && m.marca === estado(); };
 const mudou = g => { const ms = models.filter(m => m.grupo === g.id), p = g.pub || {}; return !salvo() || g.linkNome !== g.nome || ms.length !== Object.keys(p).length || ms.some(m => p[m.id] !== m.em); };
-function drawLink() { const g = grupoAtual(), b = $('lk'), novo = g?.link && mudou(g); b.textContent = !SITE ? 'Link do cliente' : g?.link ? 'Atualizar link' : 'Gerar link'; b.classList.toggle('novo', !!novo); b.title = novo ? 'Há mudanças que o cliente ainda não vê' : ''; $('lkVer').hidden = !g?.link; }
+function drawUps() { $('bUps').hidden = !S.layers.some(l => l.up); }
+function drawLink() { drawUps(); const g = grupoAtual(), b = $('lk'), novo = g?.link && mudou(g); b.textContent = !SITE ? 'Link do cliente' : g?.link ? 'Atualizar link' : 'Gerar link'; b.classList.toggle('novo', !!novo); b.title = novo ? 'Há mudanças que o cliente ainda não vê' : ''; $('lkVer').hidden = !g?.link; }
 function drawGrupos() { $('grW').hidden = !SITE; const s = $('grupo'); s.replaceChildren(new Option('Escolha a festa', ''), ...[...grupos].sort((a, b) => b.em - a.em).map(g => new Option(g.nome, g.id)), new Option('+ Nova festa…', '+')); s.value = grupoAtual() ? grupoId : ''; }
 $('grupo').onchange = e => { const v = e.target.value; if (v === '+') { drawGrupos(); pedeGrupo(); return; } grupoId = v || null; saveDraft(); listModels(); if (currentId && v) say('Toque em Salvar para guardar este modelo em ' + grupoAtual().nome + '.'); };
 /** Cria ou renomeia uma festa; sem festa escolhida, também deixa escolher uma que já existe. */
