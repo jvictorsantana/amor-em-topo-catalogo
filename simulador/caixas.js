@@ -1,0 +1,176 @@
+import * as THREE from 'three';
+
+/*
+ * Moldes de caixas. Cada molde é uma lista de painéis planos em centímetros (x para a direita, y para baixo),
+ * ligados por vincos. O lado impresso é o que se vê no molde aberto.
+ *   pts     contorno do painel            parent  painel onde ele está preso
+ *   edge    vinco [p, q]                  ang     graus que dobra para dentro (negativo: para fora)
+ *   t       parte da montagem [de, até]   flap    aba de colar ou de encaixe, fica por dentro
+ *   face    lado que recebe arte: nome, centro, espaço útil e giro
+ */
+const R = Math.PI / 180, TAB = 1.2;
+const rect = (x, y, w, h) => [[x, y], [x + w, y], [x + w, y + h], [x, y + h]];
+const mid = pts => pts.reduce((a, p) => [a[0] + p[0] / pts.length, a[1] + p[1] / pts.length], [0, 0]);
+/** Aba em trapézio a partir do vinco p-q, para o lado oposto ao painel que a segura. */
+function tab(p, q, depth, away, inset = .35) {
+  const dx = q[0] - p[0], dy = q[1] - p[1], l = Math.hypot(dx, dy); let n = [-dy / l, dx / l]; const c = mid(away);
+  if ((c[0] - p[0]) * n[0] + (c[1] - p[1]) * n[1] > 0) n = [-n[0], -n[1]];
+  const i = Math.min(inset, l * .3), u = [dx / l * i, dy / l * i];
+  return [p, q, [q[0] + n[0] * depth - u[0], q[1] + n[1] * depth - u[1]], [p[0] + n[0] * depth + u[0], p[1] + n[1] * depth + u[1]]];
+}
+const face = (n, x, y, w, h, r = 0) => ({n, c: [x + w / 2, y + h / 2], w, h, r});
+const arc = (cx, cy, r, a, b, n = 8) => Array.from({length: n + 1}, (_, i) => { const t = (a + (b - a) * i / n) * R; return [cx + Math.cos(t) * r, cy + Math.sin(t) * r]; });
+const slot = (x, y, w, h, r) => [...arc(x + r, y + r, r, 180, 270), ...arc(x + w - r, y + r, r, 270, 360), ...arc(x + w - r, y + h - r, r, 0, 90), ...arc(x + r, y + h - r, r, 90, 180)];
+const hole = (x, y, r) => arc(x, y, r, 0, 337.5, 15);
+
+/** Quatro lados em volta e a aba de colar. */
+function tube(w, d, h, t = [0, .4]) {
+  const P = [], add = (id, pts, o) => { const p = {id, pts, ...o}; P.push(p); return p; };
+  const F = add('frente', rect(0, 0, w, h), {face: face('Frente', 0, 0, w, h)});
+  const L = add('lado1', rect(-d, 0, d, h), {parent: 'frente', edge: [[0, 0], [0, h]], ang: 90, t, face: face('Lado esquerdo', -d, 0, d, h)});
+  const D = add('lado2', rect(w, 0, d, h), {parent: 'frente', edge: [[w, 0], [w, h]], ang: 90, t, face: face('Lado direito', w, 0, d, h)});
+  const T = add('tras', rect(w + d, 0, w, h), {parent: 'lado2', edge: [[w + d, 0], [w + d, h]], ang: 90, t, face: face('Trás', w + d, 0, w, h)});
+  add('cola', tab([2 * w + d, 0], [2 * w + d, h], TAB, T.pts), {parent: 'tras', edge: [[2 * w + d, 0], [2 * w + d, h]], ang: 91, t: [0, .3], flap: true});
+  return {P, add, F, L, D, T};
+}
+function bottom({add, L, D}, w, d, h, t = [.42, .6]) {
+  const k = Math.min(d, w / 2) * .8;
+  add('aba1', tab([-d, h], [0, h], k, L.pts, .5), {parent: 'lado1', edge: [[-d, h], [0, h]], ang: 91, t, flap: true});
+  add('aba2', tab([w, h], [w + d, h], k, D.pts, .5), {parent: 'lado2', edge: [[w, h], [w + d, h]], ang: 91, t, flap: true});
+  const B = add('fundo', rect(0, h, w, d), {parent: 'frente', edge: [[0, h], [w, h]], ang: 90, t: [t[0] + .08, t[1] + .1], face: face('Fundo', 0, h, w, d)});
+  add('encaixe', tab([0, h + d], [w, h + d], TAB, B.pts, .5), {parent: 'fundo', edge: [[0, h + d], [w, h + d]], ang: 91, t: [t[0], t[1] + .05], flap: true});
+}
+
+export const BOXES = {
+  maleta: {n: 'Maletinha com alça', dims: [7, 4.5, 8], make(w, d, h) {
+    const x = tube(w, d, h); bottom(x, w, d, h);
+    const hw = w * .82, hh = Math.min(3.4, w * .5), g = hh * .32, r = hh * .35;
+    for (const [id, x0] of [['frente', 0], ['tras', w + d]]) { const a = x0 + (w - hw) / 2;
+      x.add('alca-' + id, [[a - .4, 0], [a, -.5], ...arc(a + r, -hh + r, r, 180, 270), ...arc(a + hw - r, -hh + r, r, 270, 360), [a + hw, -.5], [a + hw + .4, 0]], {parent: id, edge: [[a - .4, 0], [a + hw + .4, 0]], ang: 0, plain: true, holes: [slot(a + g, -hh + g, hw - g * 2, hh - g * 1.7, r * .5)]}); }
+    return {P: x.P};
+  }},
+  milk: {n: 'Caixa milk', dims: [6, 6, 6.5], make(w, d, h) {
+    const x = tube(w, d, h), {add} = x; bottom(x, w, d, h, [.36, .5]);
+    const hr = d * .52, s = Math.hypot(hr, d / 2), f = 1.6, b = Math.atan2(d / 2, hr) / R, s2 = s * s, open = -Math.acos(-(d * d / 4) / s2) / R, t = [.66, .97], ta = [.62, .9];
+    const roof = (id, x0, n) => { add('teto-' + id, rect(x0, -s, w, s), {parent: id, edge: [[x0, 0], [x0 + w, 0]], ang: b - .8, t, face: face(n, x0, -s, w, s)}); add('topo-' + id, rect(x0, -s - f, w, f), {parent: 'teto-' + id, edge: [[x0, -s], [x0 + w, -s]], ang: -(b - .8), t, holes: [hole(x0 + w / 2, -s - f / 2, .22)]}); };
+    roof('frente', 0, 'Teto da frente'); roof('tras', w + d, 'Teto de trás');
+    // Os lados do teto entram em sanfona: o triângulo do meio vai para dentro e os vizinhos encostam atrás do teto.
+    for (const [id, x0] of [['lado1', -d], ['lado2', w]]) add('gomo-' + id, [[x0, 0], [x0 + d, 0], [x0 + d / 2, -s]], {parent: id, edge: [[x0, 0], [x0 + d, 0]], ang: b, t});
+    const wing = (id, par, x0, xo, ang) => { // x0: quina do lado preso; xo: outra ponta
+      const m = (x0 + xo) / 2, side = par.startsWith('gomo') ? xo : x0;
+      const tri = [[side, 0], [side, -s], [m, -s]];
+      add(id, tri, {parent: par, edge: par.startsWith('gomo') ? [[side, 0], [m, -s]] : [[side, 0], [side, -s]], ang, t: ta, flap: true, crease: [[[side, 0], [m, -s]]]});
+      add(id + 't', [[side, -s], [m, -s], [m, -s - f], [side, -s - f]], {parent: id, edge: [[side, -s], [m, -s]], ang: b - 2, t, flap: true, crease: [[[side, -s], [side, -s - f]]]});
+    };
+    wing('asa1', 'teto-frente', 0, -d, 179.4); wing('asa2', 'teto-frente', w, w + d, 179.4); wing('asa3', 'teto-tras', w + d, w, 179.4); wing('asa4', 'gomo-lado1', 0, -d, open);
+    return {P: x.P};
+  }},
+  piramide: {n: 'Pirâmide', dims: [6, null, 12], make(b, _, h) {
+    const L = Math.sqrt(h * h + b * b / 2), a = 2 * Math.asin(b / 2 / L), sl = Math.sqrt(h * h + b * b / 4), phi = Math.atan2(h, b / 2), turn = Math.acos(Math.cos(phi) ** 2) / R, P = [];
+    const at = i => [Math.sin(i * a) * L, Math.cos(i * a) * L], names = ['Lado esquerdo', 'Frente', 'Lado direito', 'Trás'], ids = ['lado1', 'frente', 'lado2', 'tras'], base = 180 - phi / R;
+    ids.forEach((id, i) => { const p = at(i - 1.5), q = at(i - .5), m = (i - 1) * a, k = sl * .7, fp = {id, pts: [[0, 0], q, p], face: {n: names[i], c: [Math.sin(m) * k, Math.cos(m) * k], w: b * .7, h: sl * .46, r: -m / R}};
+      if (i !== 1) Object.assign(fp, {parent: i ? ids[i - 1] : 'frente', edge: [[0, 0], i ? p : q], ang: turn, t: [0, .55]}); P.push(fp);
+      if (i !== 1) P.push({id: 'aba' + i, pts: tab(p, q, 1, fp.pts, .5), parent: id, edge: [p, q], ang: base + 1, t: [.5, .72], flap: true}); });
+    const p = at(-.5), q = at(.5); P.push({id: 'fundo', pts: rect(p[0], p[1], b, b), parent: 'frente', edge: [p, q], ang: base, t: [.62, .95], face: face('Fundo', p[0], p[1], b, b)});
+    const e = at(2.5), n = [Math.cos(2.5 * a), -Math.sin(2.5 * a)], k = v => [e[0] * v, e[1] * v]; P.push({id: 'cola', pts: [[0, 0], e, [k(.95)[0] + n[0], k(.95)[1] + n[1]], [k(.2)[0] + n[0] * .7, k(.2)[1] + n[1] * .7]], parent: 'tras', edge: [[0, 0], e], ang: turn + 1, t: [0, .4], flap: true});
+    P.sort((x, y) => (x.id !== 'frente') - (y.id !== 'frente') || 0);
+    return {P, pose: [-(90 - phi / R), 0]};
+  }},
+  bala: {n: 'Caixa bala', dims: [4, null, 9], make(w, _, h) {
+    const x = tube(w, w, h), {add} = x, k = w * .42, s1 = w * .42, w2 = w * .92, s2 = w * .55, a1 = Math.asin((w - k) / 2 / s1) / R, a2 = Math.asin((w2 - k) / 2 / s2) / R;
+    for (const [id, x0] of [['lado1', -w], ['frente', 0], ['lado2', w], ['tras', 2 * w]]) for (const [e, y0, s] of [['a', 0, -1], ['b', h, 1]]) { const c = x0 + w / 2, y1 = y0 + s * s1, y2 = y1 + s * s2;
+      add('ponta-' + e + id, [[x0, y0], [x0 + w, y0], [c + k / 2, y1], [c - k / 2, y1]], {parent: id, edge: [[x0, y0], [x0 + w, y0]], ang: a1, t: [.5, .8]});
+      add('flor-' + e + id, [[c - k / 2, y1], [c + k / 2, y1], [c + w2 / 2, y2], [c - w2 / 2, y2]], {parent: 'ponta-' + e + id, edge: [[c - k / 2, y1], [c + k / 2, y1]], ang: -(a1 + a2), t: [.65, .95]}); }
+    for (const p of x.P) if (p.face) p.face.r = p.id === 'tras' ? -90 : 90;
+    x.D.face.n = 'Em cima'; x.L.face.n = 'Embaixo'; const ax = Math.sqrt(s1 * s1 - ((w - k) / 2) ** 2);
+    for (const p of x.P) if (p.face) [p.face.w, p.face.h] = [p.face.h, p.face.w];
+    const ring = y => rect(-k / 2, -k / 2, k, k).map(([a, b]) => [w / 2 + a * 1.08, y, -w / 2 + b * 1.08]);
+    return {P: x.P, pose: [0, 90], cords: [{pts: ring(ax), closed: true, r: .16}, {pts: ring(-h - ax), closed: true, r: .16}]};
+  }},
+  cubo: {n: 'Caixinha com tampa', dims: [5.8, 5.8, 5.8], make(w, d, h) {
+    const x = tube(w, d, h), {add, L, D} = x, k = Math.min(d, w / 2) * .8; bottom(x, w, d, h, [.4, .55]); const x0 = w + d;
+    add('pala1', tab([-d, 0], [0, 0], k, L.pts, .5), {parent: 'lado1', edge: [[-d, 0], [0, 0]], ang: 91, t: [.62, .76], flap: true});
+    add('pala2', tab([w, 0], [w + d, 0], k, D.pts, .5), {parent: 'lado2', edge: [[w, 0], [w + d, 0]], ang: 91, t: [.62, .76], flap: true});
+    const T = add('tampa', rect(x0, -d, w, d), {parent: 'tras', edge: [[x0, 0], [x0 + w, 0]], ang: 90, t: [.76, 1], face: face('Tampa', x0, -d, w, d)}); T.face.r = 180;
+    add('lingueta', tab([x0, -d], [x0 + w, -d], TAB, T.pts, .5), {parent: 'tampa', edge: [[x0, -d], [x0 + w, -d]], ang: 91, t: [.7, .9], flap: true});
+    return {P: x.P};
+  }},
+  sacola: {n: 'Sacolinha', dims: [9, 4.5, 12], make(w, d, h) {
+    const x = tube(w, d, h); bottom(x, w, d, h); const q = w * .25, y = 1; for (const p of [x.F, x.T]) { const a = p.pts[0][0]; p.holes = [hole(a + q, y, .22), hole(a + w - q, y, .22)]; }
+    const loop = z => [[q, -y, z], [q * 1.02, 1.6, z], [w * .38, 3.6, z], [w * .5, 4.1, z], [w * .62, 3.6, z], [w - q * 1.02, 1.6, z], [w - q, -y, z]];
+    return {P: x.P, cords: [{pts: loop(.03), r: .13}, {pts: loop(-d - .03), r: .13}]};
+  }},
+  casinha: {n: 'Casinha', dims: [6.5, 5.5, 5.5], make(w, d, h) {
+    const x = tube(w, d, h), {add, F, T} = x; bottom(x, w, d, h); const hr = w * .5, sl = Math.hypot(w / 2, hr), g = Math.atan2(w / 2, hr) / R;
+    for (const p of [F, T]) { const a = p.pts[0][0]; p.pts = [[a, 0], [a + w / 2, -hr], [a + w, 0], [a + w, h], [a, h]]; }
+    add('teto1', rect(-d, -sl, d, sl), {parent: 'lado1', edge: [[-d, 0], [0, 0]], ang: g, t: [.8, 1], face: face('Teto esquerdo', -d, -sl, d, sl)});
+    const r2 = add('teto2', rect(w, -sl, d, sl), {parent: 'lado2', edge: [[w, 0], [w + d, 0]], ang: g, t: [.66, .86], face: face('Teto direito', w, -sl, d, sl)});
+    add('cumeeira', tab([w, -sl], [w + d, -sl], TAB, r2.pts, .4), {parent: 'teto2', edge: [[w, -sl], [w + d, -sl]], ang: 181 - 2 * g, t: [.66, .8], flap: true});
+    return {P: x.P};
+  }},
+};
+
+const cache = new Map();
+/** Molde pronto, com o canto de cima à esquerda em 0,0. */
+export function net(kind, dims) {
+  const key = kind + dims.join(); if (cache.has(key)) return cache.get(key);
+  const m = BOXES[kind].make(...dims), all = m.P.flatMap(p => p.pts), x0 = Math.min(...all.map(p => p[0])), y0 = Math.min(...all.map(p => p[1])), mv = ([x, y]) => [x - x0, y - y0];
+  const P = m.P.map(p => ({...p, pts: p.pts.map(mv), edge: p.edge?.map(mv), holes: p.holes?.map(h => h.map(mv)), crease: p.crease?.map(c => c.map(mv)), face: p.face && {...p.face, c: mv(p.face.c)}}));
+  const n = {P, w: Math.max(...all.map(p => p[0])) - x0, h: Math.max(...all.map(p => p[1])) - y0, pose: m.pose || [0, 0], cords: m.cords || [], o: [-x0, -y0]};
+  n.faces = P.filter(p => p.face); n.byId = Object.fromEntries(P.map(p => [p.id, p])); Object.assign(n, outline(P));
+  if (cache.size > 40) cache.clear(); cache.set(key, n); return n;
+}
+/** Separa as linhas de corte (contorno) das linhas de vinco. */
+function outline(P) {
+  const folds = P.flatMap(p => [...(p.edge && !p.plain ? [p.edge] : []), ...(p.crease || [])]), shared = P.flatMap(p => [...(p.edge ? [p.edge] : []), ...(p.crease || [])]), segs = [];
+  for (const p of P) p.pts.forEach((a, i) => {
+    const b = p.pts[(i + 1) % p.pts.length], dx = b[0] - a[0], dy = b[1] - a[1], l = Math.hypot(dx, dy); if (l < 1e-6) return; let keep = [[0, l]];
+    for (const f of shared) { const off = q => Math.abs((q[0] - a[0]) * dy - (q[1] - a[1]) * dx) / l; if (off(f[0]) > 1e-4 || off(f[1]) > 1e-4) continue;
+      const u = f.map(q => ((q[0] - a[0]) * dx + (q[1] - a[1]) * dy) / l).sort((x, y) => x - y); keep = keep.flatMap(([s, e]) => [[s, Math.min(e, u[0])], [Math.max(s, u[1]), e]].filter(([x, y]) => y - x > 1e-4)); }
+    for (const [s, e] of keep) segs.push([[a[0] + dx * s / l, a[1] + dy * s / l], [a[0] + dx * e / l, a[1] + dy * e / l]]);
+  });
+  // Emenda os pedaços em linhas contínuas, para a máquina não levantar a lâmina a cada trecho.
+  const cuts = [], eq = (p, q) => Math.hypot(p[0] - q[0], p[1] - q[1]) < 1e-3;
+  while (segs.length) { const line = [...segs.pop()]; for (let hit = true; hit;) { hit = false; for (let i = 0; i < segs.length; i++) { const [a, b] = segs[i], e = line[line.length - 1], s = line[0]; if (eq(a, e)) line.push(b); else if (eq(b, e)) line.push(a); else if (eq(b, s)) line.unshift(a); else if (eq(a, s)) line.unshift(b); else continue; segs.splice(i, 1); hit = true; break; } } cuts.push(line); }
+  for (const p of P) for (const h of p.holes || []) cuts.push([...h, h[0]]);
+  const seen = []; return {cuts, folds: folds.filter(f => !seen.some(g => (eq(f[0], g[0]) && eq(f[1], g[1])) || (eq(f[0], g[1]) && eq(f[1], g[0]))) && seen.push(f))};
+}
+export const inside = (pts, [x, y]) => { let c = false; for (let i = 0, j = pts.length - 1; i < pts.length; j = i++) { const [a, b] = pts[i], [d, e] = pts[j]; if (b > y !== e > y && x < (d - a) * (y - b) / (e - b) + a) c = !c; } return c; };
+export const trace = (g, pts, k) => { pts.forEach(([x, y], i) => g[i ? 'lineTo' : 'moveTo'](x * k, y * k)); g.closePath(); };
+
+const ease = v => v * v * (3 - 2 * v);
+/** Caixa em 3D. setFold(0) deixa o molde aberto; setFold(1), a caixa montada. */
+export function buildBox(S) {
+  const n = net(S.box, S.dims), group = new THREE.Group(), pose = new THREE.Group(), parts = {}; group.add(pose);
+  const std = o => new THREE.MeshStandardMaterial({roughness: .85, envMapIntensity: .5, color: new THREE.Color(.5, .5, .5), emissive: new THREE.Color(.4, .4, .4), ...o});
+  const outer = std({side: THREE.FrontSide}), inner = std({side: THREE.FrontSide, polygonOffset: true, polygonOffsetFactor: 3, polygonOffsetUnits: 6}), back = std({side: THREE.BackSide, shadowSide: THREE.DoubleSide}), cord = std({roughness: .5});
+  const crease = new THREE.LineBasicMaterial({color: '#4a2c2a', transparent: true, opacity: .16}), probe = [];
+  for (const p of n.P) {
+    const o = new THREE.Object3D(), at = p.edge ? p.edge[0] : [0, 0]; o.userData = {p, at};
+    const v = ([x, y]) => new THREE.Vector2(x - at[0], at[1] - y), sh = new THREE.Shape(p.pts.map(v)); for (const h of p.holes || []) sh.holes.push(new THREE.Path(h.map(v)));
+    const g = new THREE.ShapeGeometry(sh), pos = g.attributes.position, uv = g.attributes.uv; for (let i = 0; i < pos.count; i++) uv.setXY(i, (pos.getX(i) + at[0]) / n.w, 1 - (at[1] - pos.getY(i)) / n.h);
+    for (const m of [p.flap ? inner : outer, back]) { const q = new THREE.Mesh(g, m); q.castShadow = m === back; q.receiveShadow = m !== back; o.add(q); }
+    if (p.edge && !p.plain) { const a = v(p.edge[0]), b = v(p.edge[1]), l = new THREE.Line(new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(a.x, a.y, .012), new THREE.Vector3(b.x, b.y, .012)]), crease); o.add(l); }
+    const par = p.parent && parts[p.parent]; (par || pose).add(o);
+    if (par) { o.position.set(at[0] - par.userData.at[0], par.userData.at[1] - at[1], 0); const e = v(p.edge[1]).normalize(), c = mid(p.pts), r = v(c); o.userData.axis = new THREE.Vector3(e.x, e.y, 0); o.userData.sign = -Math.sign(e.x * r.y - e.y * r.x); }
+    parts[p.id] = o; for (const q of p.pts) probe.push([o, new THREE.Vector3(q[0] - at[0], at[1] - q[1], 0)]);
+  }
+  const cords = n.cords.map(c => { const cv = new THREE.CatmullRomCurve3(c.pts.map(([x, y, z]) => new THREE.Vector3(x + n.o[0], y - n.o[1], z)), !!c.closed, 'catmullrom', c.closed ? .1 : .5), m = new THREE.Mesh(new THREE.TubeGeometry(cv, 90, c.r, 12, !!c.closed), cord); m.castShadow = true; pose.add(m); return m; });
+  const lean = new THREE.Quaternion().setFromEuler(new THREE.Euler(-9 * R, 0, 0)), end = new THREE.Quaternion().setFromEuler(new THREE.Euler(n.pose[0] * R, 0, n.pose[1] * R)), q = new THREE.Vector3();
+  const api = {group, parts, outer, height: 10, width: 10, fold: -1, net: n, setFold(t) {
+    api.fold = t;
+    for (const o of Object.values(parts)) { const {p, axis, sign} = o.userData; if (axis) o.quaternion.setFromAxisAngle(axis, sign * p.ang * R * ease(Math.min(1, Math.max(0, (t - p.t?.[0]) / (p.t?.[1] - p.t?.[0]) || 0)))); }
+    for (const c of cords) { const v = Math.max(0, (t - .93) / .07); c.visible = v > 0; }
+    pose.position.set(0, 0, 0); pose.quaternion.slerpQuaternions(lean, end, ease(t)); const keep = group.rotation.y; group.rotation.y = 0; const pp = group.position.clone(); group.position.set(0, 0, 0); group.updateMatrixWorld(true);
+    const lo = [1e9, 1e9, 1e9], hi = [-1e9, -1e9, -1e9]; for (const [o, a] of probe) { q.copy(a).applyMatrix4(o.matrixWorld); ['x', 'y', 'z'].forEach((k, i) => { lo[i] = Math.min(lo[i], q[k]); hi[i] = Math.max(hi[i], q[k]); }); }
+    pose.position.set(-(lo[0] + hi[0]) / 2, -lo[1] + .01, -(lo[2] + hi[2]) / 2); group.rotation.y = keep; group.position.copy(pp);
+    api.height = hi[1] - lo[1] + (S.box === 'sacola' ? 4 * Math.max(0, (t - .93) / .07) : 0); const wx = hi[0] - lo[0], wz = hi[2] - lo[2]; api.width = wx + (Math.hypot(wx, wz) - wx) * ease(t); api.depth = wz;
+  }, recolor(s) { for (const [m, c] of [[back, s.cPaper], [cord, s.cCord]]) { m.color.set(c).multiplyScalar(m === cord ? .85 : .55); m.emissive.set(c).multiplyScalar(m === cord ? .12 : .32); } }};
+  // Apliques: peças coladas por cima, um pouco afastadas do papel.
+  const ups = new THREE.Group(); let upMeshes = [];
+  api.setUps = list => { for (const m of upMeshes) { m.removeFromParent(); m.geometry.dispose(); m.material.map.dispose(); m.material.dispose(); m.customDepthMaterial.dispose(); }
+    upMeshes = list.filter(u => parts[u.panel]).map((u, i) => { const o = parts[u.panel], t = new THREE.CanvasTexture(u.canvas); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; const m = new THREE.Mesh(new THREE.PlaneGeometry(u.w, u.h), std({map: t, emissiveMap: t, transparent: true, alphaTest: .02, side: THREE.DoubleSide})); m.customDepthMaterial = new THREE.MeshDepthMaterial({depthPacking: THREE.RGBADepthPacking, map: t, alphaTest: .5}); m.castShadow = true; m.position.set(u.x - o.userData.at[0], o.userData.at[1] - u.y, .28 + i * .05); m.rotation.z = -u.r * R; o.add(m); return m; }); };
+  api.recolor(S); api.setFold(0); return api;
+}
+/** Direção para onde o painel fica virado com a caixa montada, em radianos em volta da caixa. */
+export function facing(box, id) { const o = box.parts[id]; if (!o) return 0; const t = box.fold, y = box.group.rotation.y; box.setFold(1); box.group.rotation.y = 0; box.group.updateMatrixWorld(true); const v = new THREE.Vector3(0, 0, 1).transformDirection(o.matrixWorld); box.setFold(t); box.group.rotation.y = y; return Math.hypot(v.x, v.z) < .2 ? null : -Math.atan2(v.x, v.z); }
