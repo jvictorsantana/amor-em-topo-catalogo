@@ -54,6 +54,41 @@ function cruz(w, d, h, e) {
   return {P, add, sl, y2, lean, up: (x, y, z) => [x, y * co - z * si, y * si + z * co], tampa: (tw, td, ang, t) => add('tampa', rect(e, y2, tw, td), {parent: 'tras', edge: [[e, y2], [e + tw, y2]], ang: 180 - ang, t, face: face('Tampa', e, y2, tw, td)})};
 }
 
+/** Curva para fora entre p e q (à direita de quem anda de p para q fica o papel). */
+const gomo = (p, q, s = .3) => { const dx = q[0] - p[0], dy = q[1] - p[1], N = 10; return Array.from({length: N + 1}, (_, i) => { const t = i / N, b = Math.sin(t * Math.PI) * s; return [p[0] + dx * t + dy * b, p[1] + dy * t - dx * b]; }); };
+const gomos = (l, s) => l.slice(1).flatMap((q, i) => gomo(l[i], q, s).slice(i ? 1 : 0));
+
+/** Corpo que abre para cima na frente e fecha em bico nos lados. */
+function bico(w, d, h) {
+  // A boca é uma linha reta: a frente abre para cima e os lados fecham em bico, por isso W = w + d.
+  const W = w + d, s = Math.hypot(h, d / 2), lean = Math.atan2(d / 2, h) / R, side = Math.acos(-(d * d / 4) / (s * s)) / R, P = [], add = (id, pts, o) => { const p = {id, pts, ...o}; P.push(p); return p; };
+  const lado = (id, x, n, o) => add(id, [[x, 0], [x + d / 2, s], [x - d / 2, s]], {...o, face: {n, c: [x, s * .74], w: d * .6, h: s * .42, r: 0}}), frente = (id, x, n, o) => add(id, [[x, 0], [x + W, 0], [x + W - d / 2, s], [x + d / 2, s]], {...o, face: face(n, x + d / 2, s * .04, w, s * .92)});
+  frente('frente', 0, 'Frente'); const t = [0, .5];
+  const L = lado('lado1', 0, 'Lado esquerdo', {parent: 'frente', edge: [[0, 0], [d / 2, s]], ang: side, t}), D = lado('lado2', W, 'Lado direito', {parent: 'frente', edge: [[W, 0], [W - d / 2, s]], ang: side, t});
+  frente('tras', W, 'Trás', {parent: 'lado2', edge: [[W, 0], [W + d / 2, s]], ang: side, t});
+  add('cola', tab([0, 0], [-d / 2, s], 1, L.pts, .7), {parent: 'lado1', edge: [[0, 0], [-d / 2, s]], ang: side + 1, t: [0, .35], flap: true});
+  const k = Math.min(d, w / 2) * .8, b = Math.acos(d / 2 / s) / R;
+  add('aba1', tab([-d / 2, s], [d / 2, s], k, L.pts, .5), {parent: 'lado1', edge: [[-d / 2, s], [d / 2, s]], ang: b + 1, t: [.52, .68], flap: true});
+  add('aba2', tab([W - d / 2, s], [W + d / 2, s], k, D.pts, .5), {parent: 'lado2', edge: [[W - d / 2, s], [W + d / 2, s]], ang: b + 1, t: [.52, .68], flap: true});
+  const B = add('fundo', rect(d / 2, s, w, d), {parent: 'frente', edge: [[d / 2, s], [d / 2 + w, s]], ang: 90 + lean, t: [.62, .82], face: face('Fundo', d / 2, s, w, d)});
+  add('encaixe', tab([d / 2, s + d], [d / 2 + w, s + d], TAB, B.pts, .5), {parent: 'fundo', edge: [[d / 2, s + d], [d / 2 + w, s + d]], ang: 91 + lean, t: [.55, .72], flap: true});
+  return {P, add, W, s, lean};
+}
+
+/** Copo quadrado que abre para cima, com o molde em leque. */
+function leque(w, h, abre, borda) {
+  const W = w * abre, e = (W - w) / 2, sl = Math.hypot(h, e), a = 2 * Math.asin(e / Math.hypot(e, sl)), rb = w / 2 / Math.sin(a / 2), rt = W / 2 / Math.sin(a / 2), turn = Math.acos(e * e / (sl * sl)) / R, lean = Math.atan2(e, h) / R, P = [], at = (i, r) => [Math.sin(i * a) * r, -Math.cos(i * a) * r];
+  const names = ['Lado esquerdo', 'Frente', 'Lado direito', 'Trás'], ids = ['lado1', 'frente', 'lado2', 'tras'];
+  ids.forEach((id, i) => { const c = i - 1, p = at(c - .5, rt), q = at(c + .5, rt), p1 = at(c - .5, rb), q1 = at(c + .5, rb), g = c * a / R, u = [(q[0] - p[0]) / W, (q[1] - p[1]) / W], o = W / 6, m = (rb + rt) / 2 * Math.cos(a / 2);
+    const topo = borda ? borda(p, u, W) : [p, q];
+    const fp = {id, pts: [...topo, q1, p1], face: {n: names[i], c: at(c, m), w: w * .95, h: sl * .9, r: g}};
+    if (i !== 1) Object.assign(fp, {parent: i ? ids[i - 1] : 'frente', edge: i ? [p, p1] : [q, q1], ang: turn, t: [0, .55]}); P.push(fp);
+    if (i !== 1) P.push({id: 'aba' + i, pts: tab(p1, q1, 1.4, [p, q, q1, p1], .5), parent: id, edge: [p1, q1], ang: 90 - lean + 1, t: [.55, .75], flap: true}); });
+  const p = at(-.5, rb), q = at(.5, rb); P.push({id: 'fundo', pts: rect(p[0], p[1], w, w), parent: 'frente', edge: [p, q], ang: 90 - lean, t: [.66, .95], face: face('Fundo', p[0], p[1], w, w)});
+  const f = at(2.5, rt), f1 = at(2.5, rb); P.push({id: 'cola', pts: tab(f, f1, 1, P.find(p => p.id === 'tras').pts, .4), parent: 'tras', edge: [f, f1], ang: turn + 1, t: [0, .4], flap: true});
+  P.sort((x, y) => (x.id !== 'frente') - (y.id !== 'frente')); return {P, W, lean, at, a, rt, ids, pose: [lean, 0]};
+}
+
 export const BOXES = {
   maleta: {n: 'Maletinha com alça', dims: [7, 4.5, 8], make(w, d, h) {
     const x = tube(w, d, h); bottom(x, w, d, h);
@@ -122,18 +157,7 @@ export const BOXES = {
     return {P: x.P};
   }},
   coracao: {n: 'Caixa coração', dims: [4.5, 3.2, 8], make(w, d, h) {
-    // A boca é uma linha reta: a frente abre para cima e os lados fecham em bico, por isso W = w + d.
-    const W = w + d, s = Math.hypot(h, d / 2), lean = Math.atan2(d / 2, h) / R, side = Math.acos(-(d * d / 4) / (s * s)) / R, P = [], add = (id, pts, o) => { const p = {id, pts, ...o}; P.push(p); return p; };
-    const lado = (id, x, n, o) => add(id, [[x, 0], [x + d / 2, s], [x - d / 2, s]], {...o, face: {n, c: [x, s * .74], w: d * .6, h: s * .42, r: 0}}), frente = (id, x, n, o) => add(id, [[x, 0], [x + W, 0], [x + W - d / 2, s], [x + d / 2, s]], {...o, face: face(n, x + d / 2, s * .04, w, s * .92)});
-    frente('frente', 0, 'Frente'); const t = [0, .5];
-    const L = lado('lado1', 0, 'Lado esquerdo', {parent: 'frente', edge: [[0, 0], [d / 2, s]], ang: side, t}), D = lado('lado2', W, 'Lado direito', {parent: 'frente', edge: [[W, 0], [W - d / 2, s]], ang: side, t});
-    frente('tras', W, 'Trás', {parent: 'lado2', edge: [[W, 0], [W + d / 2, s]], ang: side, t});
-    add('cola', tab([0, 0], [-d / 2, s], 1, L.pts, .7), {parent: 'lado1', edge: [[0, 0], [-d / 2, s]], ang: side + 1, t: [0, .35], flap: true});
-    const k = Math.min(d, w / 2) * .8, b = Math.acos(d / 2 / s) / R;
-    add('aba1', tab([-d / 2, s], [d / 2, s], k, L.pts, .5), {parent: 'lado1', edge: [[-d / 2, s], [d / 2, s]], ang: b + 1, t: [.52, .68], flap: true});
-    add('aba2', tab([W - d / 2, s], [W + d / 2, s], k, D.pts, .5), {parent: 'lado2', edge: [[W - d / 2, s], [W + d / 2, s]], ang: b + 1, t: [.52, .68], flap: true});
-    const B = add('fundo', rect(d / 2, s, w, d), {parent: 'frente', edge: [[d / 2, s], [d / 2 + w, s]], ang: 90 + lean, t: [.62, .82], face: face('Fundo', d / 2, s, w, d)});
-    add('encaixe', tab([d / 2, s + d], [d / 2 + w, s + d], TAB, B.pts, .5), {parent: 'fundo', edge: [[d / 2, s + d], [d / 2 + w, s + d]], ang: 91 + lean, t: [.55, .72], flap: true});
+    const {P, add, W, lean} = bico(w, d, h);
     // Coração: dois gomos redondos em cima da frente e de trás, com furos para a fita.
     const r = W / 4, lift = W * .14, hh = lift + r;
     for (const [id, x] of [['frente', 0], ['tras', W]]) add('coracao-' + id, [[x, 0], [x, -lift], ...arc(x + r, -lift, r, 180, 360, 14).slice(1), ...arc(x + 3 * r, -lift, r, 180, 360, 14).slice(1), [x + W, 0]], {parent: id, edge: [[x, 0], [x + W, 0]], ang: -(lean + .8), t: [.7, .92], holes: [hole(x + r, -lift - r * .35, .22), hole(x + 3 * r, -lift - r * .35, .22)]});
@@ -151,19 +175,7 @@ export const BOXES = {
     add('costas', arco(x0, 0), {parent: 'tras', edge: [[x0, 0], [x0 + w, 0]], ang: 0, plain: true, face: face('Costas do cenário', x0 + w * .06, -H * .94, w * .88, H * .9)});
     return {P: x.P};
   }},
-  pipoca: {n: 'Caixa pipoca', dims: [4.4, null, 7.5], make(w, _, h) {
-    const W = w * 1.32, e = (W - w) / 2, sl = Math.hypot(h, e), a = 2 * Math.asin(e / Math.hypot(e, sl)), rb = w / 2 / Math.sin(a / 2), rt = W / 2 / Math.sin(a / 2), turn = Math.acos(e * e / (sl * sl)) / R, lean = Math.atan2(e, h) / R, P = [], at = (i, r) => [Math.sin(i * a) * r, -Math.cos(i * a) * r];
-    const names = ['Lado esquerdo', 'Frente', 'Lado direito', 'Trás'], ids = ['lado1', 'frente', 'lado2', 'tras'];
-    ids.forEach((id, i) => { const c = i - 1, p = at(c - .5, rt), q = at(c + .5, rt), p1 = at(c - .5, rb), q1 = at(c + .5, rb), g = c * a / R, u = [(q[0] - p[0]) / W, (q[1] - p[1]) / W], o = W / 6, m = (rb + rt) / 2 * Math.cos(a / 2);
-      const onda = [0, 1, 2].flatMap(j => arc(0, 0, o, 180, 360, 10).slice(j ? 1 : 0).map(([X, Y]) => { const s = o * (2 * j + 1) + X, v = -Y * .75; return [p[0] + u[0] * s + u[1] * v, p[1] + u[1] * s - u[0] * v]; }));
-      onda[0] = p; onda[onda.length - 1] = q;
-      const fp = {id, pts: [...onda, q1, p1], face: {n: names[i], c: at(c, m), w: w * .95, h: sl * .9, r: g}};
-      if (i !== 1) Object.assign(fp, {parent: i ? ids[i - 1] : 'frente', edge: i ? [p, p1] : [q, q1], ang: turn, t: [0, .55]}); P.push(fp);
-      if (i !== 1) P.push({id: 'aba' + i, pts: tab(p1, q1, 1.4, [p, q, q1, p1], .5), parent: id, edge: [p1, q1], ang: 90 - lean + 1, t: [.55, .75], flap: true}); });
-    const p = at(-.5, rb), q = at(.5, rb); P.push({id: 'fundo', pts: rect(p[0], p[1], w, w), parent: 'frente', edge: [p, q], ang: 90 - lean, t: [.66, .95], face: face('Fundo', p[0], p[1], w, w)});
-    const f = at(2.5, rt), f1 = at(2.5, rb); P.push({id: 'cola', pts: tab(f, f1, 1, P.find(p => p.id === 'tras').pts, .4), parent: 'tras', edge: [f, f1], ang: turn + 1, t: [0, .4], flap: true});
-    P.sort((x, y) => (x.id !== 'frente') - (y.id !== 'frente')); return {P, pose: [lean, 0]};
-  }},
+  pipoca: {n: 'Caixa pipoca', dims: [4.4, null, 7.5], make: (w, _, h) => leque(w, h, 1.32, (p, u, W) => { const o = W / 6, l = [0, 1, 2].flatMap(j => arc(0, 0, o, 180, 360, 10).slice(j ? 1 : 0).map(([X, Y]) => { const s = o * (2 * j + 1) + X, v = -Y * .75; return [p[0] + u[0] * s + u[1] * v, p[1] + u[1] * s - u[0] * v]; })); l[0] = p; l[l.length - 1] = [p[0] + u[0] * W, p[1] + u[1] * W]; return l; })},
   bombom: {n: 'Bombom com laço', dims: [7, null, 5], make(w, _, h) {
     const e = w * .14, x = cruz(w, w, h, e), T = w - 2 * e, {add, y2, lean, up} = x, A = x.tampa(T, T, 90 + lean, [.6, .86]), m = w / 2, k = .1;
     add('lingueta', tab([e, y2 + T], [e + T, y2 + T], TAB, A.pts, .5), {parent: 'tampa', edge: [[e, y2 + T], [e + T, y2 + T]], ang: 91 - lean, t: [.55, .78], flap: true});
@@ -175,6 +187,46 @@ export const BOXES = {
     // A tampa vem de trás e desce por fora da frente, como nas caixas de ímã.
     add('fecho', [[0, y2 + D], [w, y2 + D], ...arc(w - r, y2 + D + f - r, r, 0, 90), ...arc(r, y2 + D + f - r, r, 90, 180)], {parent: 'tampa', edge: [[0, y2 + D], [w, y2 + D]], ang: 89.4, t: [.78, 1], face: face('Aba da frente', 0, y2 + D, w, f)});
     return {P: x.P, main: ['tampa', 'tras']};
+  }},
+  trapezio: {n: 'Trapézio com alça', dims: [4.4, 3.4, 7.6], make(w, d, h) {
+    const {P, add, W, lean} = bico(w, d, h), v = l => l.map(([x, y]) => [x * W, -y * W]);
+    const nuvem = v([[0, 0], [0, .05], [.19, .25], [.35, .32], [.65, .32], [.81, .25], [1, .05], [1, 0]]), furo = v([...arc(.3, -.1, .055, 90, 270).map(([x, y]) => [x, -y]), ...arc(.5, -.155, .1, 180, 360, 12).map(([x, y]) => [x, -y]), ...arc(.7, -.1, .055, -90, 90).map(([x, y]) => [x, -y])]);
+    for (const [id, x] of [['frente', 0], ['tras', W]]) { const m = l => l.map(([a, b]) => [a + x, b]); add('alca-' + id, m([nuvem[0], ...gomos(nuvem.slice(1, 7), .3), nuvem[7]]), {parent: id, edge: [[x, 0], [x + W, 0]], ang: -(lean + .6), t: [.7, .92], holes: [m(furo)]}); }
+    return {P, pose: [-lean, 0]};
+  }},
+  lancheira: {n: 'Maleta lancheira', dims: [5.8, 5.2, 5.8], make(w, d, h) {
+    // Teto em duas águas com as pontas inclinadas; as abas dos lados encostam nelas e prendem a alça pelo rasgo.
+    const x = tube(w, d, h), {add} = x; bottom(x, w, d, h, [.36, .5]); const hr = d * .42, i = w * .12, s = Math.hypot(hr, d / 2), b = Math.atan2(d / 2, hr) / R, ss = Math.hypot(hr, i), bs = Math.atan2(i, hr) / R, W = w - 2 * i, H = Math.min(2.2, w * .37), t = [.58, .84];
+    for (const [id, x0, n] of [['frente', 0, 'Teto da frente'], ['tras', w + d, 'Teto de trás']]) { const l = x0 + i, v = ([a, c]) => [l + a * W, -s - c * H], m = l + W / 2;
+      add('teto-' + id, [[x0, 0], [x0 + w, 0], [l + W, -s], [l, -s]], {parent: id, edge: [[x0, 0], [x0 + w, 0]], ang: b - .5, t, face: face(n, l, -s, W, s)});
+      add('alca-' + id, [[l, -s], ...gomos([[0, .5], [.18, .8], [.39, 1], [.61, 1], [.82, .8], [1, .5]].map(v), .28), [l + W, -s]], {parent: 'teto-' + id, edge: [[l, -s], [l + W, -s]], ang: -(b - .5), t, holes: [[[m - W * .27, -s - H * .16], ...arc(0, 0, 1, 180, 360, 14).map(([a, c]) => [m + a * W * .27, -s - H * .16 + c * H * .5]).slice(1)]]}); }
+    const L = ss + H * .62; for (const [id, x0] of [['lado1', -d], ['lado2', w]]) { const v = ([a, c]) => [x0 + a * d, -c * L], m = x0 + d / 2, z = .09;
+      add('orelha-' + id, [[x0, 0], ...gomos([[.1, .72], [.33, .97], [.67, .97], [.9, .72]].map(v), .28), [x0 + d, 0]], {parent: id, edge: [[x0, 0], [x0 + d, 0]], ang: bs - 1.6, t: [.82, 1], holes: [rect(m - z, -ss - H * .52, z * 2, H * .54)]}); }
+    return {P: x.P};
+  }},
+  visor: {n: 'Caixa com visor', dims: [6, 3.8, 8.5], make(w, d, h) {
+    const x = BOXES.cubo.make(w, d, h), F = x.P.find(p => p.id === 'frente'), g = w * .14, H = h * .56;
+    F.holes = [slot(g, g, w - 2 * g, H, w * .12)]; F.face = face('Frente', w * .06, g + H + h * .03, w * .88, h - g - H - h * .06); return x;
+  }},
+  sushi: {n: 'Caixa sushi', dims: [4.6, null, 5.5], make(w, _, h) {
+    const x = leque(w, h, 1.32), {P, W, lean, at, a, rt, ids} = x, nomes = {frente: 'Tampa da frente', tras: 'Tampa de trás'};
+    // Quatro abas fecham em cima; a da frente tem a lingueta que entra no rasgo da de trás.
+    ids.forEach((id, i) => { const g = (i - 1) * a, M = at(i - 1, rt * Math.cos(a / 2)), v = ([X, V]) => [M[0] + Math.cos(g) * X + Math.sin(g) * V, M[1] + Math.sin(g) * X - Math.cos(g) * V], fr = id === 'frente', tr = id === 'tras', D = W * (fr ? .56 : tr ? .7 : .46), k = W * (fr || tr ? .4 : .32), y = W * .15, e = [[-W / 2, 0], [W / 2, 0]].map(v);
+      const l = fr ? arc(0, 0, y, 0, 180, 12).map(([X, V]) => [X, D + V]) : [];
+      P.push({id: 'tampa-' + id, pts: [[-W / 2, 0], [W / 2, 0], [W / 2 - .05, W * .1], [k, D], ...l, [-k, D], [-W / 2 + .05, W * .1]].map(v), parent: id, edge: e, ang: 90 + lean + (fr ? 0 : tr ? .9 : 2), t: fr ? [.84, 1] : tr ? [.74, .9] : [.62, .78], ...(fr || tr ? {face: {n: nomes[id], c: v([0, D * .5]), w: W * .7, h: D * .8, r: g / R + (tr ? 180 : 0)}} : {}), ...(tr ? {holes: [[[-y - .1, W - D - .07], [y + .1, W - D - .07], [y + .1, W - D + .07], [-y - .1, W - D + .07]].map(([X, V]) => v([X, W - W * .56 + (V - (W - D))]))]} : {})}); });
+    return x;
+  }},
+  fatia: {n: 'Fatia de bolo', dims: [4.8, 9, 5.5], make(w, l, h) {
+    // A frente é o lado de fora do bolo; os dois lados compridos se encontram na ponta.
+    const s = Math.hypot(l, w / 2), be = Math.atan2(l, w / 2), P = [], add = (id, pts, o) => { const p = {id, pts, ...o}; P.push(p); return p; }, t = [0, .45], q = 180 - be / R;
+    add('frente', rect(0, 0, w, h), {face: face('Frente', 0, 0, w, h)});
+    const L = add('lado1', rect(-s, 0, s, h), {parent: 'frente', edge: [[0, 0], [0, h]], ang: q, t, face: face('Lado esquerdo', -s, 0, s, h)});
+    add('lado2', rect(w, 0, s, h), {parent: 'frente', edge: [[w, 0], [w, h]], ang: q, t, face: face('Lado direito', w, 0, s, h)});
+    add('cola', tab([-s, 0], [-s, h], 1, L.pts), {parent: 'lado1', edge: [[-s, 0], [-s, h]], ang: 2 * be / R + 1, t: [0, .3], flap: true});
+    for (const [id, n, y, g, tt] of [['fundo', 'Fundo', h, 1, [.5, .72]], ['tras', 'Tampa', 0, -1, [.76, 1]]]) { const A = [w, y], T = [w + s, y], C = [w + w * Math.cos(be), y + g * w * Math.sin(be)], m = [(A[0] + C[0]) / 2, (A[1] + C[1]) / 2], ux = (T[0] - m[0]) / l, uy = (T[1] - m[1]) / l, tri = [A, T, C];
+      add(id, tri, {parent: 'lado2', edge: [A, T], ang: 90, t: tt, face: {n, c: [m[0] + ux * l * .3, m[1] + uy * l * .3], w: w * .62, h: l * .46, r: Math.atan2(ux, -uy) / R}});
+      add(id + '-a', tab(A, C, 1.1, tri, .5), {parent: id, edge: [A, C], ang: 91, t: [tt[0] - .08, tt[1] - .12], flap: true}); add(id + '-b', tab(C, T, 1.1, tri, 1.4), {parent: id, edge: [C, T], ang: 91, t: [tt[0] - .08, tt[1] - .12], flap: true}); }
+    return {P};
   }},
 };
 
