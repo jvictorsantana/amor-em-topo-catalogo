@@ -281,20 +281,33 @@ function field(label, type, prop, opt = {}) {
   const l = layer(), i = el(opt.tag || 'input', opt.tag ? {} : {type}); i.id = 'p-' + prop; Object.assign(i, opt.attrs || {});
   if (opt.options) i.append(...opt.options.map(o => new Option(nomeLetra(o), o)));
   const put = () => { const c = layer(); if (c) i.value = c[prop] ?? opt.def ?? ''; }; put(); syncers.push(put);
-  if (opt.options) [...i.options].forEach(o => { o.style.fontFamily = `"${o.value}"`; });
-  i.oninput = () => { l[prop] = type === 'range' ? +i.value : i.value; touchArt(); if (prop === 'font') loadFonts(); if (prop === 'text') listLayers(); if (prop === 'font' || prop === 'text') avisaLetra(l); };
+  if (prop === 'font') i.replaceChildren(...opcoesLetra(l.font)), i.value = l.font;
+  i.oninput = async () => { if (prop === 'font' && doPc(i.value) && !imgs.has(i.value)) { const k = i.value; say('Abrindo a fonte…'); try { await usaFonte(l, nomeLetra(k), await arquivoDe(k)); } catch (e) { i.value = l.font; say(e.pt || 'Não consegui abrir essa fonte.'); } return; }
+    l[prop] = type === 'range' ? +i.value : i.value; touchArt(); if (prop === 'font') loadFonts(); if (prop === 'text') listLayers(); if (prop === 'font' || prop === 'text') avisaLetra(l); };
   i.onchange = commit; return el('label', {textContent: label}, i);
 }
-const letras = atual => [...new Set([...[...imgs.keys()].filter(doPc), ...(doPc(atual) ? [atual] : []), ...FONTS])];
+// Fontes sempre à mão: as instaladas no computador (depois da 1ª permissão) e as já usadas neste navegador.
+let doPcLista = [], guardadas = {};
+const arquivoDe = k => guardadas[k] || doPcLista.find(f => chaveDe(f.nome) === k)?.blob();
+function opcoesLetra(atual) {
+  const fam = new Map(doPcLista.filter(f => !f.win).map(f => [chaveDe(f.nome), f])), ks = [...new Set([...(doPc(atual) ? [atual] : []), ...[...imgs.keys()].filter(doPc), ...Object.keys(guardadas), ...fam.keys()])];
+  const op = (k, f) => { const o = new Option(nomeLetra(k), k); o.style.fontFamily = `"${f}"`; return o; }, minhas = ks.sort((a, b) => a.localeCompare(b, 'pt-BR')).map(k => op(k, imgs.has(k) ? k : (fam.get(k)?.familia || k).replace(/["\\]/g, ''))), g = (n, os) => { const x = el('optgroup', {label: n}); x.append(...os); return x; };
+  return minhas.length ? [g('Do meu computador', minhas), g('Do simulador', FONTS.map(f => op(f, f)))] : FONTS.map(f => op(f, f));
+}
+const atualizaLetras = () => { const i = $('p-font'), l = layer(); if (i && l && document.activeElement !== i) { i.replaceChildren(...opcoesLetra(l.font)); i.value = l.font; } };
+async function minhasFontes() {
+  if (MODELO) return; guardadas = {...(await idbDo('rascunho', 'readonly', s => s.get('fontes'))), ...guardadas}; atualizaLetras();
+  try { if ((await navigator.permissions.query({name: 'local-fonts'})).state === 'granted') { doPcLista = await doComputador(); atualizaLetras(); } } catch {}
+}
 function avisaLetra(l) { const p = $('p-falta'); if (!p) return; let t = ''; if (doPc(l.font)) { if (!imgs.has(l.font)) t = `A fonte ${nomeLetra(l.font)} não veio com este modelo. Escolha a fonte de novo.`; else { const f = faltam(l.font, l.text || ''); if (f.length) t = `Esta fonte não tem: ${f.join(' ')}. ${f.length > 1 ? 'Esses sinais saem' : 'Esse sinal sai'} com outra letra.`; } } p.textContent = t; p.hidden = !t; }
 /** Guarda uma imagem ou uma fonte do modelo, pronta para desenhar. */
 async function poeArq(k, blob, asset) { if (doPc(k)) { try { imgs.set(k, {blob: await registra(k, blob), asset}); } catch (e) { console.warn(e.message); } } else imgs.set(k, {el: await toImg(blob), blob, asset}); }
-async function usaFonte(l, nome, blob) { const k = chaveDe(nome); if (!imgs.has(k)) imgs.set(k, {blob: await registra(k, blob)}); const a = S.layers.find(x => x.id === l.id); if (!a) return; a.font = k; fontKey = ''; loadFonts(); buildProps(); touchArt(); commit(); say('Letra trocada para ' + nome + '.'); }
+async function usaFonte(l, nome, blob) { const k = chaveDe(nome); if (!imgs.has(k)) imgs.set(k, {blob: await registra(k, blob)}); if (!guardadas[k]) { guardadas[k] = imgs.get(k).blob; idbDo('rascunho', 'readwrite', s => s.put(guardadas, 'fontes')); } const a = S.layers.find(x => x.id === l.id); if (!a) return; a.font = k; fontKey = ''; loadFonts(); buildProps(); touchArt(); commit(); say('Letra trocada para ' + nome + '.'); }
 function abreFontes(l) {
   const busca = el('input', {type: 'search', placeholder: 'Procurar pelo nome'}), av = nota('Abrindo as fontes…'), ul = el('div', {className: 'fts'}), amostra = ((l.text || '').split('\n')[0].trim() || 'Amor em Topo').slice(0, 26); busca.setAttribute('aria-label', 'Procurar fonte pelo nome'); let fs = [];
   const escolhe = async (nome, b) => { try { await usaFonte(l, nome, await b()); dlg.close(); } catch (e) { av.textContent = e.pt || 'Não consegui abrir essa fonte.'; } };
   const mostra = () => { const q = busca.value.trim().toLowerCase(), v = fs.filter(f => f.nome.toLowerCase().includes(q)); ul.replaceChildren(...v.map(f => { const a = el('span', {className: 'am', textContent: amostra}); a.style.fontFamily = `"${f.familia.replace(/["\\]/g, '')}"`; a.style.fontWeight = /black|heavy/i.test(f.estilo) ? 900 : /bold/i.test(f.estilo) ? 700 : 400; a.style.fontStyle = /ital|obli/i.test(f.estilo) ? 'italic' : 'normal'; return el('button', {type: 'button', onclick: () => escolhe(f.nome, f.blob)}, el('span', {className: 'nm', textContent: f.nome + (f.nova ? ' · nova' : '')}), a); })); if (fs.length) av.textContent = v.length ? `${v.length} ${v.length === 1 ? 'fonte' : 'fontes'}. Instalou outra agora? Feche o navegador inteiro e abra de novo, ou envie o arquivo dela aqui embaixo.` : 'Nenhuma fonte com esse nome.'; };
-  const le = async () => { try { fs = await doComputador(); busca.hidden = false; mostra(); } catch (e) { busca.hidden = true; av.textContent = e.pt + ' ' + (!SITE ? 'Para ver a lista, abra o simulador pelo site, no Chrome ou no Edge. Aqui dá para enviar o arquivo da fonte.' : e.tipo === 'sem' ? 'Use o Chrome ou o Edge no computador, ou envie o arquivo da fonte.' : 'Clique no ícone ao lado do endereço do site, permita “Fontes” e abra esta janela de novo. Ou envie o arquivo da fonte.'); } };
+  const le = async () => { try { fs = doPcLista = await doComputador(); atualizaLetras(); busca.hidden = false; mostra(); } catch (e) { busca.hidden = true; av.textContent = e.pt + ' ' + (!SITE ? 'Para ver a lista, abra o simulador pelo site, no Chrome ou no Edge. Aqui dá para enviar o arquivo da fonte.' : e.tipo === 'sem' ? 'Use o Chrome ou o Edge no computador, ou envie o arquivo da fonte.' : 'Clique no ícone ao lado do endereço do site, permita “Fontes” e abra esta janela de novo. Ou envie o arquivo da fonte.'); } };
   const arq = el('input', {type: 'file', accept: '.ttf,.otf,.woff,.woff2', className: 'vh', id: 'arqFonte', onchange: () => { const f = arq.files[0]; if (f) escolhe(f.name.replace(/\.[^.]+$/, ''), async () => f); }}), env = el('label', {className: 'btn', textContent: 'Enviar arquivo da fonte'}); env.htmlFor = 'arqFonte';
   busca.oninput = mostra; busca.hidden = true; abreDlg('Fontes do meu computador', busca, av, ul, el('div', {className: 'btns'}, arq, env, fecha())); le();
 }
@@ -303,7 +316,7 @@ function buildProps() {
   const l = layer(), box = $('props'); syncers = []; box.replaceChildren(); if (!l) return;
   const row = (...k) => el('div', {className: 'row'}, ...k);
   if (l.t === 'txt') box.append(field('Texto', '', 'text', {tag: 'textarea', attrs: {rows: 2}}),
-    row(field('Letra', '', 'font', {tag: 'select', options: letras(l.font)}), field('Cor da letra', 'color', 'c')),
+    row(field('Letra', '', 'font', {tag: 'select'}), field('Cor da letra', 'color', 'c')),
     el('p', {className: 'note', id: 'p-falta', hidden: true}), btn('Usar fontes do meu computador', () => abreFontes(l)),
     row(field('Cor do contorno', 'color', 'sc', {def: '#ffffff'}), field('Contorno', 'range', 'sw', {def: 0, attrs: {min: 0, max: 1, step: .05}})),
     field('Curvar o texto', 'range', 'arc', {def: 0, attrs: {min: -180, max: 180, step: 5}}));
@@ -754,7 +767,7 @@ const d0 = await idbDo('rascunho', 'readonly', s => s.get('atual'));
 if (d0?.state) { try { for (const [k, f] of Object.entries(d0.files)) await poeArq(k, f.blob, f.asset); const v = JSON.parse(d0.state); S = {...fresh(v.kind), ...v}; if (d0.other) stash[JSON.parse(d0.other).kind] = d0.other; currentId = d0.id; grupoId = d0.grupo || null; $('nome').value = d0.nome || ''; } catch { S = structuredClone(BASE); applyTemplate(TEMPLATES[0]); } }
 else applyTemplate(TEMPLATES[0]);
 refreshAll(); drawTpls(); fit(); hist = [JSON.stringify(S)]; hi = 0; $('undo').disabled = $('redo').disabled = true; $('load').remove();
-loadFonts(true); openStore(); }
+loadFonts(true); openStore(); minhasFontes(); }
 window.caneca = {fold(v) { foldTo = v; mug.setFold(v); dirty = true; }, get mug() { return mug; }, shot, three3, printCanvas, importFiles, view, YAW, get S() { return S; }, setScene, stop() { busy = true; }};
 
 const desk = MODELO ? null : await use('desktop');
