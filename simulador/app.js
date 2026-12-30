@@ -474,7 +474,10 @@ function notes() { if (isBox()) { const p = paper(), t = `Molde aberto: ${cm(Mat
   const n = Math.min(3, Math.max(1, Math.floor(28.7 / S.ph))); [...$('nA4').options].forEach(o => o.disabled = +o.value > n); if (+$('nA4').value > n) $('nA4').value = n;
   $('edNote').textContent = `Área de ${cm(S.pw)} × ${cm(S.ph)} cm.` + (sides().length > 1 ? ' As linhas marcam o centro de cada lado da caneca.' : '');
   $('prNote').textContent = `A arte sai com ${cm(S.pw)} × ${cm(S.ph)} cm. Imprima o PDF em “tamanho real” (100%), sem ajustar à página.` + (S.pw > 20.4 ? ' Como passa da largura do A4, ela vai deitada na folha.' : ''); }
-function refreshAll() { showKind(); colors.forEach(f => f()); $('pw').value = S.pw; $('ph').value = S.ph; rebuildMug(); pressed(); drawPats(); notes(); buildProps(); listLayers(); drawEd(); loadFonts(); }
+const verPontas = () => { const f = S.fade; $('pontas').hidden = isBox(); $('degrade').textContent = f ? 'Tirar o degradê das pontas' : 'Colocar degradê nas pontas'; $('degrade').setAttribute('aria-pressed', !!f); $('degMed').hidden = !f; $('degL').value = f?.l || 0; $('degV').value = f?.v || 0; };
+$('degrade').onclick = () => { if (S.fade) delete S.fade; else { S.fade = {l: 2.5, v: 0}; setSpin(false); goal = YAW.f + Math.PI - .55; } verPontas(); touchArt(); commit(); };
+for (const [id, k] of [['degL', 'l'], ['degV', 'v']]) { $(id).oninput = e => { S.fade[k] = +e.target.value; touchArt(); }; $(id).onchange = commit; }
+function refreshAll() { showKind(); verPontas(); colors.forEach(f => f()); $('pw').value = S.pw; $('ph').value = S.ph; rebuildMug(); pressed(); drawPats(); notes(); buildProps(); listLayers(); drawEd(); loadFonts(); }
 let fontKey = '';
 async function loadFonts(all) { const f = all ? FONTS : [...new Set([...S.layers, ...(S.dentro?.layers || [])].filter(l => l.font).map(l => l.font))], k = f.join(); if (k === fontKey) return; fontKey = k;
   await Promise.all(f.map(n => document.fonts.load(`700 40px "${n}"`, 'Aãç').catch(() => {}))); if (dentro) dentro.suja = true; touchArt(); if (all) drawTpls(); }

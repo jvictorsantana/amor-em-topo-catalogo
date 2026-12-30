@@ -62,6 +62,17 @@ function drawText(g, l, k) {
 }
 /** Desenha a arte (fundo e itens) com k pixels por centímetro, a partir do canto de cima à esquerda. */
 export function paintArt(g, S, k, imgs, ups = false) {
+  const f = S.kind === 'caneca' && S.fade; if (!f || !(f.l || f.v)) return pinta(g, S, k, imgs, ups);
+  // Degradê nas pontas: a arte fica transparente aos poucos e aparece a cor da caneca.
+  const w = S.pw * k, h = S.ph * k, c = document.createElement('canvas'); c.width = Math.ceil(w); c.height = Math.ceil(h); const q = c.getContext('2d'); q.imageSmoothingQuality = 'high'; pinta(q, S, k, imgs, ups);
+  q.globalCompositeOperation = 'destination-out';
+  const ponta = (x0, y0, x1, y1) => { const d = q.createLinearGradient(x0, y0, x1, y1); for (let i = 0; i <= 16; i++) { const t = i / 16; d.addColorStop(t, `rgba(0,0,0,${1 - t * t * (3 - 2 * t)})`); } q.fillStyle = d; };
+  const l = Math.min(f.l || 0, S.pw / 2) * k, v = Math.min(f.v || 0, S.ph / 2) * k, W = c.width, H = c.height;
+  if (l) { ponta(0, 0, l, 0); q.fillRect(0, 0, l, H); ponta(w, 0, w - l, 0); q.fillRect(w - l, 0, W - w + l, H); }
+  if (v) { ponta(0, 0, 0, v); q.fillRect(0, 0, W, v); ponta(0, h, 0, h - v); q.fillRect(0, h - v, W, H - h + v); }
+  g.drawImage(c, 0, 0);
+}
+function pinta(g, S, k, imgs, ups) {
   g.save(); g.beginPath(); g.rect(0, 0, S.pw * k, S.ph * k); g.clip();
   PATTERNS[S.bg.p].d(g, S.pw, S.ph, k, S.bg.c1, S.bg.c2);
   const n = S.kind === 'caixa' && net(S.box, S.dims);

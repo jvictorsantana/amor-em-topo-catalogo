@@ -53,6 +53,11 @@
       </div>
       <div id="where" class="sel" hidden><h2>Lado escolhido</h2><div class="chips" id="faces"></div></div>
       <div id="props"></div>
+      <div id="pontas" class="sub"><h2>Pontas da arte</h2>
+        <button type="button" class="btn" id="degrade" aria-pressed="false">Colocar degradê nas pontas</button>
+        <div id="degMed" class="sub" hidden><p class="note">A arte some aos poucos até virar a cor da caneca.</p>
+          <label>Nas laterais, perto da alça<input type="range" id="degL" min="0" max="7" step="0.1"></label>
+          <label>Em cima e embaixo<input type="range" id="degV" min="0" max="3" step="0.1"></label></div></div>
       <h2>Desenhos</h2><div class="grid shp" id="shapes"></div>
       <h2>Fundo da arte</h2>
       <label id="bgW" hidden>Colocar em<select id="bgWhere"></select></label>
