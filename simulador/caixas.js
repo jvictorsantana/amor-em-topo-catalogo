@@ -41,6 +41,19 @@ function bottom({add, L, D}, w, d, h, t = [.42, .6]) {
   add('encaixe', tab([0, h + d], [w, h + d], TAB, B.pts, .5), {parent: 'fundo', edge: [[0, h + d], [w, h + d]], ang: 91, t: [t[0], t[1] + .05], flap: true});
 }
 
+/** Fundo no meio, quatro paredes em cruz e abas de colar nos cantos. e: quanto cada parede entra em cima. */
+function cruz(w, d, h, e) {
+  const P = [], add = (id, pts, o) => { const p = {id, pts, ...o}; P.push(p); return p; }, sl = Math.hypot(h, e), lean = Math.atan2(e, h) / R, y1 = sl + d, y2 = y1 + sl, T = w - 2 * e, a = 90 + lean, turn = Math.acos(e * e / (sl * sl)) / R;
+  add('frente', [[e, 0], [w - e, 0], [w, sl], [0, sl]], {face: face('Frente', e, 0, T, sl)});
+  add('fundo', rect(0, sl, w, d), {parent: 'frente', edge: [[0, sl], [w, sl]], ang: a, t: [0, .4], face: face('Fundo', 0, sl, w, d)});
+  add('tras', [[0, y1], [w, y1], [w - e, y2], [e, y2]], {parent: 'fundo', edge: [[0, y1], [w, y1]], ang: a, t: [.08, .45], face: {...face('Trás', e, y1, T, sl), r: 180}});
+  for (const [id, n, x, s, r] of [['lado1', 'Lado esquerdo', 0, -1, -90], ['lado2', 'Lado direito', w, 1, 90]]) {
+    const q = add(id, [[x, sl], [x, y1], [x + s * sl, y1 - e], [x + s * sl, sl + e]], {parent: 'fundo', edge: [[x, sl], [x, y1]], ang: a, t: [.16, .52], face: {n, c: [x + s * sl / 2, sl + d / 2], w: d - 2 * e, h: sl, r}});
+    for (const [i, p, u] of [['a', [x, sl], [x + s * sl, sl + e]], ['b', [x, y1], [x + s * sl, y1 - e]]]) add('canto-' + id + i, tab(p, u, Math.min(1.1, d * .3), q.pts, .4), {parent: id, edge: [p, u], ang: turn + 1, t: [.02, .3], flap: true}); }
+  const co = Math.cos(lean * R), si = Math.sin(lean * R);
+  return {P, add, sl, y2, lean, up: (x, y, z) => [x, y * co - z * si, y * si + z * co], tampa: (tw, td, ang, t) => add('tampa', rect(e, y2, tw, td), {parent: 'tras', edge: [[e, y2], [e + tw, y2]], ang: 180 - ang, t, face: face('Tampa', e, y2, tw, td)})};
+}
+
 export const BOXES = {
   maleta: {n: 'Maletinha com alça', dims: [7, 4.5, 8], make(w, d, h) {
     const x = tube(w, d, h); bottom(x, w, d, h);
@@ -98,7 +111,7 @@ export const BOXES = {
   sacola: {n: 'Sacolinha', dims: [9, 4.5, 12], make(w, d, h) {
     const x = tube(w, d, h); bottom(x, w, d, h); const q = w * .25, y = 1; for (const p of [x.F, x.T]) { const a = p.pts[0][0]; p.holes = [hole(a + q, y, .22), hole(a + w - q, y, .22)]; }
     const loop = z => [[q, -y, z], [q * 1.02, 1.6, z], [w * .38, 3.6, z], [w * .5, 4.1, z], [w * .62, 3.6, z], [w - q * 1.02, 1.6, z], [w - q, -y, z]];
-    return {P: x.P, cords: [{pts: loop(.03), r: .13}, {pts: loop(-d - .03), r: .13}]};
+    return {P: x.P, cords: [{pts: loop(.03), r: .13}, {pts: loop(-d - .03), r: .13}], extra: 4};
   }},
   casinha: {n: 'Casinha', dims: [6.5, 5.5, 5.5], make(w, d, h) {
     const x = tube(w, d, h), {add, F, T} = x; bottom(x, w, d, h); const hr = w * .5, sl = Math.hypot(w / 2, hr), g = Math.atan2(w / 2, hr) / R;
@@ -108,6 +121,61 @@ export const BOXES = {
     add('cumeeira', tab([w, -sl], [w + d, -sl], TAB, r2.pts, .4), {parent: 'teto2', edge: [[w, -sl], [w + d, -sl]], ang: 181 - 2 * g, t: [.66, .8], flap: true});
     return {P: x.P};
   }},
+  coracao: {n: 'Caixa coração', dims: [4.5, 3.2, 8], make(w, d, h) {
+    // A boca é uma linha reta: a frente abre para cima e os lados fecham em bico, por isso W = w + d.
+    const W = w + d, s = Math.hypot(h, d / 2), lean = Math.atan2(d / 2, h) / R, side = Math.acos(-(d * d / 4) / (s * s)) / R, P = [], add = (id, pts, o) => { const p = {id, pts, ...o}; P.push(p); return p; };
+    const lado = (id, x, n, o) => add(id, [[x, 0], [x + d / 2, s], [x - d / 2, s]], {...o, face: {n, c: [x, s * .74], w: d * .6, h: s * .42, r: 0}}), frente = (id, x, n, o) => add(id, [[x, 0], [x + W, 0], [x + W - d / 2, s], [x + d / 2, s]], {...o, face: face(n, x + d / 2, s * .04, w, s * .92)});
+    frente('frente', 0, 'Frente'); const t = [0, .5];
+    const L = lado('lado1', 0, 'Lado esquerdo', {parent: 'frente', edge: [[0, 0], [d / 2, s]], ang: side, t}), D = lado('lado2', W, 'Lado direito', {parent: 'frente', edge: [[W, 0], [W - d / 2, s]], ang: side, t});
+    frente('tras', W, 'Trás', {parent: 'lado2', edge: [[W, 0], [W + d / 2, s]], ang: side, t});
+    add('cola', tab([0, 0], [-d / 2, s], 1, L.pts, .7), {parent: 'lado1', edge: [[0, 0], [-d / 2, s]], ang: side + 1, t: [0, .35], flap: true});
+    const k = Math.min(d, w / 2) * .8, b = Math.acos(d / 2 / s) / R;
+    add('aba1', tab([-d / 2, s], [d / 2, s], k, L.pts, .5), {parent: 'lado1', edge: [[-d / 2, s], [d / 2, s]], ang: b + 1, t: [.52, .68], flap: true});
+    add('aba2', tab([W - d / 2, s], [W + d / 2, s], k, D.pts, .5), {parent: 'lado2', edge: [[W - d / 2, s], [W + d / 2, s]], ang: b + 1, t: [.52, .68], flap: true});
+    const B = add('fundo', rect(d / 2, s, w, d), {parent: 'frente', edge: [[d / 2, s], [d / 2 + w, s]], ang: 90 + lean, t: [.62, .82], face: face('Fundo', d / 2, s, w, d)});
+    add('encaixe', tab([d / 2, s + d], [d / 2 + w, s + d], TAB, B.pts, .5), {parent: 'fundo', edge: [[d / 2, s + d], [d / 2 + w, s + d]], ang: 91 + lean, t: [.55, .72], flap: true});
+    // Coração: dois gomos redondos em cima da frente e de trás, com furos para a fita.
+    const r = W / 4, lift = W * .14, hh = lift + r;
+    for (const [id, x] of [['frente', 0], ['tras', W]]) add('coracao-' + id, [[x, 0], [x, -lift], ...arc(x + r, -lift, r, 180, 360, 14).slice(1), ...arc(x + 3 * r, -lift, r, 180, 360, 14).slice(1), [x + W, 0]], {parent: id, edge: [[x, 0], [x + W, 0]], ang: -(lean + .8), t: [.7, .92], holes: [hole(x + r, -lift - r * .35, .22), hole(x + 3 * r, -lift - r * .35, .22)]});
+    const co = Math.cos(lean * R), si = Math.sin(lean * R), u = lift + r * .35, up = (x, y, z) => [x, y * co - z * si, y * si + z * co], loop = [[r, u, .12], [r * 1.1, hh + .6, .12], [W * .38, hh + 2, .06], [W * .5, hh + 2.5, 0], [W * .62, hh + 2, -.06], [3 * r - r * .1, hh + .6, -.12], [3 * r, u, -.12]].map(p => up(...p));
+    return {P, pose: [-lean, 0], cords: [{pts: loop, r: .13}], extra: 2.6};
+  }},
+  cenario: {n: 'Caixa cenário', dims: [5.4, 3.5, 4.5], make(w, d, h) {
+    const x = tube(w, d, h), {add, L, D} = x, k = Math.min(d, w / 2) * .8; bottom(x, w, d, h, [.36, .5]); const x0 = w + d, dl = d - .04, H = w * 1.05, r = w * .46;
+    add('pala1', tab([-d, 0], [0, 0], k, L.pts, .5), {parent: 'lado1', edge: [[-d, 0], [0, 0]], ang: 91, t: [.55, .68], flap: true});
+    add('pala2', tab([w, 0], [w + d, 0], k, D.pts, .5), {parent: 'lado2', edge: [[w, 0], [w + d, 0]], ang: 91, t: [.55, .68], flap: true});
+    add('tampa', rect(0, -dl, w, dl), {parent: 'frente', edge: [[0, 0], [w, 0]], ang: 90, t: [.68, .88], face: face('Tampa', 0, -dl, w, dl)});
+    const arco = (a, y) => [[a, y], ...arc(a + r, y - H + r, r, 180, 270, 12), ...arc(a + w - r, y - H + r, r, 270, 360, 12), [a + w, y]];
+    // O cenário sai da tampa para a arte ficar virada para a frente; o de trás cola nele e deixa firme.
+    add('cenario', arco(0, -dl), {parent: 'tampa', edge: [[0, -dl], [w, -dl]], ang: -90, t: [.78, 1], face: face('Cenário', w * .06, -dl - H * .94, w * .88, H * .9)});
+    add('costas', arco(x0, 0), {parent: 'tras', edge: [[x0, 0], [x0 + w, 0]], ang: 0, plain: true, face: face('Costas do cenário', x0 + w * .06, -H * .94, w * .88, H * .9)});
+    return {P: x.P};
+  }},
+  pipoca: {n: 'Caixa pipoca', dims: [4.4, null, 7.5], make(w, _, h) {
+    const W = w * 1.32, e = (W - w) / 2, sl = Math.hypot(h, e), a = 2 * Math.asin(e / Math.hypot(e, sl)), rb = w / 2 / Math.sin(a / 2), rt = W / 2 / Math.sin(a / 2), turn = Math.acos(e * e / (sl * sl)) / R, lean = Math.atan2(e, h) / R, P = [], at = (i, r) => [Math.sin(i * a) * r, -Math.cos(i * a) * r];
+    const names = ['Lado esquerdo', 'Frente', 'Lado direito', 'Trás'], ids = ['lado1', 'frente', 'lado2', 'tras'];
+    ids.forEach((id, i) => { const c = i - 1, p = at(c - .5, rt), q = at(c + .5, rt), p1 = at(c - .5, rb), q1 = at(c + .5, rb), g = c * a / R, u = [(q[0] - p[0]) / W, (q[1] - p[1]) / W], o = W / 6, m = (rb + rt) / 2 * Math.cos(a / 2);
+      const onda = [0, 1, 2].flatMap(j => arc(0, 0, o, 180, 360, 10).slice(j ? 1 : 0).map(([X, Y]) => { const s = o * (2 * j + 1) + X, v = -Y * .75; return [p[0] + u[0] * s + u[1] * v, p[1] + u[1] * s - u[0] * v]; }));
+      onda[0] = p; onda[onda.length - 1] = q;
+      const fp = {id, pts: [...onda, q1, p1], face: {n: names[i], c: at(c, m), w: w * .95, h: sl * .9, r: g}};
+      if (i !== 1) Object.assign(fp, {parent: i ? ids[i - 1] : 'frente', edge: i ? [p, p1] : [q, q1], ang: turn, t: [0, .55]}); P.push(fp);
+      if (i !== 1) P.push({id: 'aba' + i, pts: tab(p1, q1, 1.4, [p, q, q1, p1], .5), parent: id, edge: [p1, q1], ang: 90 - lean + 1, t: [.55, .75], flap: true}); });
+    const p = at(-.5, rb), q = at(.5, rb); P.push({id: 'fundo', pts: rect(p[0], p[1], w, w), parent: 'frente', edge: [p, q], ang: 90 - lean, t: [.66, .95], face: face('Fundo', p[0], p[1], w, w)});
+    const f = at(2.5, rt), f1 = at(2.5, rb); P.push({id: 'cola', pts: tab(f, f1, 1, P.find(p => p.id === 'tras').pts, .4), parent: 'tras', edge: [f, f1], ang: turn + 1, t: [0, .4], flap: true});
+    P.sort((x, y) => (x.id !== 'frente') - (y.id !== 'frente')); return {P, pose: [lean, 0]};
+  }},
+  bombom: {n: 'Bombom com laço', dims: [7, null, 5], make(w, _, h) {
+    const e = w * .14, x = cruz(w, w, h, e), T = w - 2 * e, {add, y2, lean, up} = x, A = x.tampa(T, T, 90 + lean, [.6, .86]), m = w / 2, k = .1;
+    add('lingueta', tab([e, y2 + T], [e + T, y2 + T], TAB, A.pts, .5), {parent: 'tampa', edge: [[e, y2 + T], [e + T, y2 + T]], ang: 91 - lean, t: [.55, .78], flap: true});
+    const volta = [[e - k, k], [-k, -h], [0, -h - .02], [w, -h - .02], [w + k, -h], [w - e + k, k]].map(([X, Y]) => [X, Y, -T / 2]), laco = s => [[m, k, -T / 2], [m + s * 1, k + 1, -T / 2 + .25], [m + s * 1.9, k + .95, -T / 2 + .3], [m + s * 1.8, k + .3, -T / 2 + .3]], ponta = s => [[m, k + .05, -T / 2], [m + s * .7, k + .15, -T / 2 + .9], [m + s * 1.1, k + .05, -T / 2 + 1.9]], v = l => l.map(p => up(...p));
+    return {P: x.P, pose: [-lean, 0], cords: [{pts: v(volta), closed: true, r: .13}, {pts: v(laco(-1)), closed: true, r: .13}, {pts: v(laco(1)), closed: true, r: .13}, {pts: v(ponta(-1)), r: .12}, {pts: v(ponta(1)), r: .12}], extra: 1};
+  }},
+  presente: {n: 'Presente de luxo', dims: [7.5, 5.5, 3.2], make(w, d, h) {
+    const x = cruz(w, d, h, 0), {add, y2} = x, D = d + .06, f = h * .62, r = Math.min(1, f * .5); x.tampa(w, D, 90, [.55, .85]);
+    // A tampa vem de trás e desce por fora da frente, como nas caixas de ímã.
+    add('fecho', [[0, y2 + D], [w, y2 + D], ...arc(w - r, y2 + D + f - r, r, 0, 90), ...arc(r, y2 + D + f - r, r, 90, 180)], {parent: 'tampa', edge: [[0, y2 + D], [w, y2 + D]], ang: 89.4, t: [.78, 1], face: face('Aba da frente', 0, y2 + D, w, f)});
+    return {P: x.P, main: ['tampa', 'tras']};
+  }},
 };
 
 const cache = new Map();
@@ -116,7 +184,7 @@ export function net(kind, dims) {
   const key = kind + dims.join(); if (cache.has(key)) return cache.get(key);
   const m = BOXES[kind].make(...dims), all = m.P.flatMap(p => p.pts), x0 = Math.min(...all.map(p => p[0])), y0 = Math.min(...all.map(p => p[1])), mv = ([x, y]) => [x - x0, y - y0];
   const P = m.P.map(p => ({...p, pts: p.pts.map(mv), edge: p.edge?.map(mv), holes: p.holes?.map(h => h.map(mv)), crease: p.crease?.map(c => c.map(mv)), face: p.face && {...p.face, c: mv(p.face.c)}}));
-  const n = {P, w: Math.max(...all.map(p => p[0])) - x0, h: Math.max(...all.map(p => p[1])) - y0, pose: m.pose || [0, 0], cords: m.cords || [], o: [-x0, -y0]};
+  const n = {P, w: Math.max(...all.map(p => p[0])) - x0, h: Math.max(...all.map(p => p[1])) - y0, pose: m.pose || [0, 0], cords: m.cords || [], main: m.main || ['frente', 'tras'], extra: m.extra || 0, o: [-x0, -y0]};
   n.faces = P.filter(p => p.face); n.byId = Object.fromEntries(P.map(p => [p.id, p])); Object.assign(n, outline(P));
   if (cache.size > 40) cache.clear(); cache.set(key, n); return n;
 }
@@ -164,7 +232,7 @@ export function buildBox(S) {
     pose.position.set(0, 0, 0); pose.quaternion.slerpQuaternions(lean, end, ease(t)); const keep = group.rotation.y; group.rotation.y = 0; const pp = group.position.clone(); group.position.set(0, 0, 0); group.updateMatrixWorld(true);
     const lo = [1e9, 1e9, 1e9], hi = [-1e9, -1e9, -1e9]; for (const [o, a] of probe) { q.copy(a).applyMatrix4(o.matrixWorld); ['x', 'y', 'z'].forEach((k, i) => { lo[i] = Math.min(lo[i], q[k]); hi[i] = Math.max(hi[i], q[k]); }); }
     pose.position.set(-(lo[0] + hi[0]) / 2, -lo[1] + .01, -(lo[2] + hi[2]) / 2); group.rotation.y = keep; group.position.copy(pp);
-    api.height = hi[1] - lo[1] + (S.box === 'sacola' ? 4 * Math.max(0, (t - .93) / .07) : 0); const wx = hi[0] - lo[0], wz = hi[2] - lo[2]; api.width = wx + (Math.hypot(wx, wz) - wx) * ease(t); api.depth = wz;
+    api.height = hi[1] - lo[1] + n.extra * Math.max(0, (t - .93) / .07); const wx = hi[0] - lo[0], wz = hi[2] - lo[2]; api.width = wx + (Math.hypot(wx, wz) - wx) * ease(t); api.depth = wz;
   }, recolor(s) { for (const [m, c] of [[back, s.cPaper], [cord, s.cCord]]) { m.color.set(c).multiplyScalar(m === cord ? .85 : .55); m.emissive.set(c).multiplyScalar(m === cord ? .12 : .32); } }};
   // Apliques: peças coladas por cima, um pouco afastadas do papel.
   const ups = new THREE.Group(); let upMeshes = [];

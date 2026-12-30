@@ -378,7 +378,7 @@ function setBox(kind, dims) { const old = {...S}; S.box = kind; S.dims = dims; s
 function boxTemplate(t) {
   const m = structuredClone(t.s), q = Math.PI * 4.1 / 2, L = m.layers.filter(l => l.side === -1); S.bg = m.bg; S.faces = {}; S.layers = []; if (m.cor) S.cCord = m.cor;
   const box = L.map(l => { const [w, h] = layerSize({r: 0, ...l}, imgs); return [(l.x || 0) - w / 2, (l.y || 0) - h / 2, (l.x || 0) + w / 2, (l.y || 0) + h / 2]; }), x0 = Math.min(...box.map(b => b[0])), y0 = Math.min(...box.map(b => b[1])), x1 = Math.max(...box.map(b => b[2])), y1 = Math.max(...box.map(b => b[3]));
-  for (const id of ['frente', 'tras']) { const p = N().byId[id], f = p.face, c = center(p), a = f.r * Math.PI / 180, s = Math.min(f.w * .9 / (x1 - x0), f.h * .92 / (y1 - y0)); for (const l of L) { const u = ((l.x || 0) - (x0 + x1) / 2) * s, v = ((l.y || 0) - (y0 + y1) / 2) * s, {side, ...k} = l; S.layers.push({...k, id: uid(), w: l.w * s, x: c[0] + u * Math.cos(a) - v * Math.sin(a), y: c[1] + u * Math.sin(a) + v * Math.cos(a), r: (l.r || 0) + f.r}); } }
+  for (const id of N().main) { const p = N().byId[id], f = p.face, c = center(p), a = f.r * Math.PI / 180, s = Math.min(f.w * .9 / (x1 - x0), f.h * .92 / (y1 - y0)); for (const l of L) { const u = ((l.x || 0) - (x0 + x1) / 2) * s, v = ((l.y || 0) - (y0 + y1) / 2) * s, {side, ...k} = l; S.layers.push({...k, id: uid(), w: l.w * s, x: c[0] + u * Math.cos(a) - v * Math.sin(a), y: c[1] + u * Math.sin(a) + v * Math.cos(a), r: (l.r || 0) + f.r}); } }
   const deco = L.find(l => l.t === 'shp' && l.s !== 'circulo'); if (deco) for (const id of ['lado1', 'lado2']) S.layers.push({...onFace({t: 'shp', s: deco.s, c: deco.c, c2: deco.c2, w: 2}, id), id: uid()}); sel = null;
 }
 function applyTemplate(t) {
