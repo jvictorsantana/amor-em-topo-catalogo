@@ -21,14 +21,18 @@ const BOX = {...structuredClone(BASE), kind: 'caixa', box: 'maleta', dims: [...B
 const fresh = kind => { const s = structuredClone(kind === 'caixa' ? BOX : BASE); if (kind === 'caixa') sizeNet(s); return s; };
 const sizeNet = s => { const n = net(s.box, s.dims); s.pw = n.w; s.ph = n.h; };
 let S = structuredClone(BASE);
+// Embalagem: S vira a caixa e guarda a caneca em S.dentro. Salvo é sempre a caneca, com a caixa em S.emb.
+const isEmb = () => !!S.dentro, tipo = () => isEmb() ? 'caneca' : S.kind;
+const plano = (s = S) => { if (!s.dentro) return s; const {dentro, ...e} = s, {emb, ...m} = dentro, c = {scene: e.scene, sCol: e.sCol, sImg: e.sImg}; return {...m, ...c, ...(e.usada ? {emb: e} : {})}; };
 const isBox = () => S.kind === 'caixa', N = () => net(S.box, S.dims), center = p => [p.face.c[0] - S.pw / 2, p.face.c[1] - S.ph / 2];
 const stash = {}; // a última caneca e a última caixa, para trocar de aba sem perder nada
 let faceId = 'frente', bgFace = '', foldTo = 0;
 let sel = null, currentId = null, grupoId = null, grupos = []; // grupo = a festa em que o modelo é guardado
 const imgs = new Map(); // chave -> {el, blob, asset}
 
-let hist = [], hi = -1;
+let hist = [], hi = -1, vendo = false; // vendo: só mudou de aba
 function commit() {
+  if (isEmb() && !vendo) S.usada = true;
   const j = JSON.stringify(S);
   if (hist[hi] === j) return;
   hist = hist.slice(Math.max(0, hi - 60), hi + 1); hist.push(j); hi = hist.length - 1;
@@ -36,7 +40,7 @@ function commit() {
 }
 function travel(d) {
   if (!hist[hi + d]) return;
-  hi += d; stash[S.kind] = JSON.stringify(S); S = JSON.parse(hist[hi]);
+  hi += d; stash[tipo()] = JSON.stringify(plano()); S = JSON.parse(hist[hi]);
   if (!S.layers.some(l => l.id === sel)) sel = null;
   $('undo').disabled = hi < 1; $('redo').disabled = hi >= hist.length - 1;
   refreshAll(); saveDraft(); drawLink();
@@ -66,24 +70,26 @@ const blob = new THREE.Mesh(new THREE.PlaneGeometry(17, 17), new THREE.MeshBasic
 blob.rotation.x = -Math.PI / 2; blob.position.y = .02;
 scene.add(table, catcher, blob);
 
-const wrap = document.createElement('canvas'); let wrapTex = null, mug = null;
+const wrap = document.createElement('canvas'); let wrapTex = null, mug = null, dentro = null; // dentro: a caneca que vai na embalagem
 const view = {yaw: 0, el: 13, dist: 42};
 let dirty = true, artDirty = true, spinning = false, dragging = false, busy = false, goal = null;
 
 function rebuildMug() {
   if (mug) { scene.remove(mug.group); mug.group.traverse(o => o.geometry?.dispose()); }
-  mug = isBox() ? buildBox(S) : buildMug(S); if (isBox()) mug.setFold(foldTo); scene.add(mug.group); artDirty = true; dirty = true;
+  dentro?.outer.map?.dispose(); dentro = null; mug = isBox() ? buildBox(S) : buildMug(S);
+  if (isEmb()) { dentro = {...buildMug(S.dentro), tela: document.createElement('canvas'), suja: true}; mug.poe(dentro.group); }
+  if (isBox()) mug.setFold(foldTo); scene.add(mug.group); artDirty = true; dirty = true;
 }
 function paintWrap() {
   if (isBox()) return paintNet();
   // A parede inteira da caneca é uma textura só: cor do corpo em volta e a arte no lado oposto à alça.
-  const W = dragging ? 2048 : Math.min(4096, renderer.capabilities.maxTextureSize), k = W / mug.circ, H = Math.round(mug.wall * k);
-  const resized = wrap.width !== W || wrap.height !== H;
-  if (resized) { wrap.width = W; wrap.height = H; }
-  const g = wrap.getContext('2d'); g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, W, H);
-  g.globalAlpha = mug.alpha; g.fillStyle = S.cBody; g.fillRect(0, 0, W, H); g.globalAlpha = 1;
-  g.save(); g.translate(W / 2 - S.pw * k / 2, H / 2 - S.ph * k / 2); paintArt(g, S, k, imgs); g.restore();
-  setWrap(resized); mug.outer.map = wrapTex; mug.outer.needsUpdate = true;
+  setWrap(volta(wrap, mug, S, dragging ? 2048 : Math.min(4096, renderer.capabilities.maxTextureSize))); mug.outer.map = wrapTex; mug.outer.needsUpdate = true;
+}
+function volta(c, m, s, W) {
+  const k = W / m.circ, H = Math.round(m.wall * k), resized = c.width !== W || c.height !== H; if (resized) { c.width = W; c.height = H; }
+  const g = c.getContext('2d'); g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, W, H);
+  g.globalAlpha = m.alpha; g.fillStyle = s.cBody; g.fillRect(0, 0, W, H); g.globalAlpha = 1;
+  g.save(); g.translate(W / 2 - s.pw * k / 2, H / 2 - s.ph * k / 2); paintArt(g, s, k, imgs); g.restore(); return resized;
 }
 function setWrap(resized) {
   if (!wrapTex || resized) { wrapTex?.dispose(); wrapTex = new THREE.CanvasTexture(wrap); wrapTex.colorSpace = THREE.SRGBColorSpace; wrapTex.anisotropy = 8; wrapTex.wrapS = isBox() ? THREE.ClampToEdgeWrapping : THREE.RepeatWrapping; }
@@ -91,6 +97,7 @@ function setWrap(resized) {
 }
 /** Pinta o molde da caixa e as peças coladas por cima. */
 function paintNet() {
+  if (dentro?.suja) { volta(dentro.tela, dentro, S.dentro, 2048); dentro.suja = false; const t = dentro.outer.map || new THREE.CanvasTexture(dentro.tela); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; t.wrapS = THREE.RepeatWrapping; t.needsUpdate = true; dentro.outer.map = t; dentro.outer.needsUpdate = true; }
   const k = Math.min(dragging ? 60 : 110, 4096 / Math.max(S.pw, S.ph)), W = Math.round(S.pw * k), H = Math.round(S.ph * k), resized = wrap.width !== W || wrap.height !== H; if (resized) { wrap.width = W; wrap.height = H; }
   const g = wrap.getContext('2d'); g.setTransform(1, 0, 0, 1, 0, 0); g.fillStyle = '#ffffff'; g.fillRect(0, 0, W, H); paintArt(g, S, k, imgs); setWrap(resized);
   for (const o of Object.values(mug.parts)) for (const m of o.children) if (m.isMesh && m.material.side === THREE.FrontSide) { const fresh = !m.material.map; m.material.map = m.material.emissiveMap = wrapTex; if (fresh) m.material.needsUpdate = true; }
@@ -144,17 +151,18 @@ view.yaw = .42;
 let last = 0;
 renderer.setAnimationLoop(t => {
   if (busy || !mug) return; const dt = Math.min(.05, (t - last) / 1000); last = t;
-  if (isBox() && mug.fold !== foldTo) { const s = dt / 4.2; mug.setFold(foldTo > mug.fold ? Math.min(foldTo, mug.fold + s) : Math.max(foldTo, mug.fold - s * 1.8)); dirty = true; }
+  if (isBox() && mug.fold !== foldTo) { const s = dt / (mug.vazia ? 7 : 4.2); mug.setFold(foldTo > mug.fold ? Math.min(foldTo, mug.fold + s) : Math.max(foldTo, mug.fold - s * 1.8)); dirty = true; }
   if (goal !== null) { const d = Math.atan2(Math.sin(goal - view.yaw), Math.cos(goal - view.yaw)); view.yaw += d * Math.min(1, dt * 7); if (Math.abs(d) < .004) { view.yaw = goal; goal = null; } dirty = true; }
   else if (spinning) { view.yaw -= dt * .7; dirty = true; }
   if (dirty || artDirty) draw();
 });
 new ResizeObserver(fit).observe(stage);
-document.querySelectorAll('[data-v]').forEach(b => b.onclick = () => { setSpin(false); goal = (isBox() ? BYAW : YAW)[b.dataset.v]; if (isBox() && b.dataset.v !== 'f') setFold(1); });
-function setFold(v) { foldTo = v; $('fold').textContent = v ? 'Abrir o molde' : 'Montar'; }
-$('fold').onclick = () => { setSpin(false); setFold(foldTo ? 0 : 1); goal = foldTo ? -.55 : 0; };
+document.querySelectorAll('[data-v]').forEach(b => b.onclick = () => { setSpin(false); goal = (isBox() ? BYAW : YAW)[b.dataset.v]; if (isBox() && !foldTo && b.dataset.v !== 'f') setFold(isEmb() ? mug.vazia : 1); });
+function setFold(v) { foldTo = v; $('fold').textContent = isEmb() ? (v === 1 ? 'Tirar a caneca' : 'Colocar a caneca') : isBox() ? (v ? 'Abrir o molde' : 'Montar') : 'Ver na embalagem'; $('abre').textContent = MODELO ? 'Ver só a caneca' : v ? 'Ver molde aberto' : 'Montar vazia'; }
+$('abre').onclick = () => { if (MODELO) return saiEmb(); setSpin(false); setFold(foldTo ? 0 : mug.vazia); goal = foldTo ? -.45 : 0; };
+$('fold').onclick = () => { setSpin(false); if (!isBox()) return entraEmb(true); if (isEmb()) { setFold(foldTo === 1 ? mug.vazia : 1); goal = -.45; if (!S.usada && !MODELO) commit(); return; } setFold(foldTo ? 0 : 1); goal = foldTo ? -.55 : 0; };
 // Gira a caneca até o item ficar de frente, para ver a mudança ao vivo.
-const showItem = l => { if (!l || !mug) return; setSpin(false); if (isBox()) { const p = panelAt(N(), l, S); if (foldTo && p) goal = facing(mug, p.id) ?? goal; return; } goal = l.w > S.pw * .7 ? null : Math.PI / 2 - l.x / MUGS[S.mug].r; };
+const showItem = l => { if (!l || !mug) return; setSpin(false); if (isBox()) { const p = panelAt(N(), l, S); if (foldTo && p?.face) goal = facing(mug, p.id) ?? goal; return; } goal = l.w > S.pw * .7 ? null : Math.PI / 2 - l.x / MUGS[S.mug].r; };
 const setSpin = v => { spinning = v; $('spin').setAttribute('aria-pressed', v); };
 $('spin').onclick = () => { goal = null; setSpin(!spinning); };
 $('cli').onclick = () => { const on = document.body.classList.toggle('cli'); $('cli').textContent = on ? 'Voltar a editar' : 'Só a caneca'; };
@@ -177,10 +185,16 @@ let ek = 1, guides = [];
 const layer = () => S.layers.find(l => l.id === sel);
 // Centros das três vistas: de frente e com a alça de cada lado.
 const sides = () => { if (isBox()) return []; const q = MUGS[S.mug].r * Math.PI / 2; return q < S.pw / 2 - 1 ? [-q, 0, q] : [0]; };
+// Molde muito comprido (tira): a metade da frente e a de trás aparecem lado a lado, as duas em pé.
+const dupla = () => isBox() && S.ph > S.pw * 2.4;
 function drawEd() {
-  const w = ed.clientWidth || 400, dpr = Math.min(2, devicePixelRatio), W = S.pw + PAD * 2, H = S.ph + PAD * 2;
+  const two = dupla(), w = ed.clientWidth || 400, dpr = Math.min(2, devicePixelRatio), W = two ? S.pw * 2 + PAD * 3 : S.pw + PAD * 2, H = (two ? S.ph / 2 : S.ph) + PAD * 2; document.body.classList.toggle('alto', two);
   ek = w / W; ed.width = w * dpr; ed.height = Math.round(w * H / W * dpr); ed.style.aspectRatio = `${W}/${H}`;
-  const g = ed.getContext('2d'), k = ek * dpr; g.translate(PAD * k, PAD * k);
+  const g = ed.getContext('2d'), k = ek * dpr;
+  if (!two) { g.translate(PAD * k, PAD * k); return drawArea(g, k, dpr); }
+  const m = (PAD * 1.5 + S.pw) * k; for (const v of [0, 1]) { g.save(); g.beginPath(); g.rect(v ? m : 0, 0, v ? ed.width - m : m, (PAD + S.ph / 2) * k); g.clip(); g.translate((v ? PAD * 2 + S.pw : PAD) * k, PAD * k); if (v) { g.translate(S.pw * k, S.ph * k); g.rotate(Math.PI); } drawArea(g, k, dpr); g.restore(); }
+}
+function drawArea(g, k, dpr) {
   g.fillStyle = isBox() ? '#ffffff' : S.cBody; g.fillRect(0, 0, S.pw * k, S.ph * k);
   paintArt(g, S, k, imgs, true);
   if (isBox()) drawNetLines(g, k, dpr);
@@ -207,7 +221,7 @@ function drawNetLines(g, k, dpr) {
 const net2path = (n, k) => { const p = new Path2D(); p.rect(-PAD * k, -PAD * k, (S.pw + PAD * 2) * k, (S.ph + PAD * 2) * k); for (const q of n.P) { q.pts.forEach(([x, y], i) => p[i ? 'lineTo' : 'moveTo'](x * k, y * k)); p.closePath(); } return p; };
 // Alça de girar acima do item; quando não cabe, fica dentro dele.
 const rotY = (l, lh) => -lh / 2 - (l.y - lh / 2 - 22 / ek < -S.ph / 2 - PAD ? -14 : 20) / ek;
-function edPos(e) { const r = ed.getBoundingClientRect(); return [(e.clientX - r.left) / ek - PAD - S.pw / 2, (e.clientY - r.top) / ek - PAD - S.ph / 2]; }
+function edPos(e) { const r = ed.getBoundingClientRect(); if (dupla() && (e.clientX - r.left) / ek > PAD * 1.5 + S.pw) return [S.pw / 2 - ((e.clientX - r.left) / ek - PAD * 2 - S.pw), S.ph / 2 - ((e.clientY - r.top) / ek - PAD)]; return [(e.clientX - r.left) / ek - PAD - S.pw / 2, (e.clientY - r.top) / ek - PAD - S.ph / 2]; }
 const local = (l, x, y) => { const a = -l.r * Math.PI / 180, dx = x - l.x, dy = y - l.y; return [dx * Math.cos(a) - dy * Math.sin(a), dx * Math.sin(a) + dy * Math.cos(a)]; };
 let act = null;
 ed.onpointerdown = e => {
@@ -277,8 +291,8 @@ function buildProps() {
     box.append(c('Aplique colado por cima (em relevo)', 'up')); if (!l.up) box.append(c('Aparecer só neste lado, sem passar da dobra', 'only')); }
   const b = el('div', {className: 'btns'}, btn('Centralizar', () => { if (isBox()) Object.assign(l, onFace(l, panelAt(N(), l, S)?.id, false)); else { l.x = 0; l.y = 0; } done(); }));
   if (isBox()) { const s = el('select', {id: 'p-face'}); s.setAttribute('aria-label', 'Mandar para outro lado'); s.append(new Option('Mandar para…', ''), ...N().faces.map(p => new Option(p.face.n, p.id))); s.onchange = () => { if (!s.value) return; Object.assign(l, onFace(l, s.value)); pickFace(s.value); s.value = ''; done(); }; b.append(s); }
-  if (isBox()) b.append(btn('Repetir nos 4 lados', () => { const from = panelAt(N(), l, S), c = from?.face ? center(from) : [l.x, l.y], r0 = from?.face?.r || 0, a = -r0 * Math.PI / 180, dx = l.x - c[0], dy = l.y - c[1], u = dx * Math.cos(a) - dy * Math.sin(a), v = dx * Math.sin(a) + dy * Math.cos(a), copies = [];
-    for (const id of ['frente', 'lado1', 'lado2', 'tras']) { const p = N().byId[id]; if (p === from) continue; const f = p.face, s = Math.min(1, f.w / (from?.face?.w || f.w)), q = f.r * Math.PI / 180, o = center(p); copies.push({...structuredClone(l), id: uid(), w: l.w * s, x: o[0] + (u * Math.cos(q) - v * Math.sin(q)) * s, y: o[1] + (u * Math.sin(q) + v * Math.cos(q)) * s, r: l.r - r0 + f.r}); }
+  if (isBox()) b.append(btn(N().byId.lado1?.face ? 'Repetir nos 4 lados' : 'Repetir atrás', () => { const from = panelAt(N(), l, S), c = from?.face ? center(from) : [l.x, l.y], r0 = from?.face?.r || 0, a = -r0 * Math.PI / 180, dx = l.x - c[0], dy = l.y - c[1], u = dx * Math.cos(a) - dy * Math.sin(a), v = dx * Math.sin(a) + dy * Math.cos(a), copies = [];
+    for (const id of ['frente', 'lado1', 'lado2', 'tras']) { const p = N().byId[id]; if (!p?.face || p === from) continue; const f = p.face, s = Math.min(1, f.w / (from?.face?.w || f.w)), q = f.r * Math.PI / 180, o = center(p); copies.push({...structuredClone(l), id: uid(), w: l.w * s, x: o[0] + (u * Math.cos(q) - v * Math.sin(q)) * s, y: o[1] + (u * Math.sin(q) + v * Math.cos(q)) * s, r: l.r - r0 + f.r}); }
     S.layers.push(...copies); listLayers(); touchArt(); commit(); }));
   if (sides().length > 1) b.append(btn('Repetir dos dois lados', () => { const q = sides()[2], left = l.x <= 0; l.x = left ? -q : q; add({...structuredClone(l), id: uid(), x: -l.x}); }));
   b.append(btn('Duplicar', duplicate), btn('Inverter', () => { l.fx = !l.fx; done(); }));
@@ -337,7 +351,9 @@ async function cutout(l) {
 
 /* ---------- painéis ---------- */
 const tabs = [...document.querySelectorAll('[role=tab]')];
-tabs.forEach(b => b.onclick = () => { tabs.forEach(x => { const on = x === b; x.setAttribute('aria-selected', on); $('t-' + x.dataset.t).hidden = !on; }); say(''); if (b.dataset.t === 'arte') drawEd(); });
+const abaAtual = () => tabs.find(b => b.getAttribute('aria-selected') === 'true').dataset.t;
+const abaPara = t => tabs.forEach(x => { const on = x.dataset.t === t; x.setAttribute('aria-selected', on); $('t-' + x.dataset.t).hidden = !on; });
+tabs.forEach(b => b.onclick = () => { const t = b.dataset.t; abaPara(t); say(''); if (t === 'emb' && !isEmb()) entraEmb(); else if (isEmb() && (t === 'arte' || t === 'caneca')) saiEmb(); if (t === 'arte' || t === 'emb') drawEd(); });
 const mini = (w, h, f) => { const c = document.createElement('canvas'); c.width = w; c.height = h; f(c.getContext('2d'), w, h); return c; };
 $('addTxt').onclick = () => { add({t: 'txt', text: 'Escreva aqui', font: 'Dancing Script', c: '#a02c54', w: 7}); $('p-text').focus(); $('p-text').select(); };
 $('clear').onclick = () => { S.layers = []; S.bg.p = 'nenhum'; S.faces = {}; sel = null; refreshAll(); commit(); say('Arte limpa. Para voltar, toque em desfazer.'); };
@@ -373,13 +389,32 @@ function refitBox(old) {
     l.x = f1.c[0] - S.pw / 2 + u * Math.cos(r1) - v * Math.sin(r1); l.y = f1.c[1] - S.ph / 2 + u * Math.sin(r1) + v * Math.cos(r1); l.w *= s; l.r += f1.r - f0.r; }
   for (const id of Object.keys(S.faces)) if (!b.byId[id]) delete S.faces[id];
 }
+/* ---------- embalagem da caneca ---------- */
+const medeCaneca = m => { const q = MUGS[m.mug], y = v => q.rb + (q.rt - q.rb) * v / q.h; return {r: Math.max(q.rb, q.rt), rb: q.rb, rt: q.rt, h: q.h, lado: Math.max(...q.hd.map(([x, v]) => x + y(v))) + q.b, pe: Math.min(...q.hd.map(p => p[1])) - q.b}; };
+const paraCaneca = (k, m) => BOXES[k].para(medeCaneca(m)).map(v => Math.round(v * 100) / 100);
+/** Leva a arte da caneca para a frente e para trás da caixa. */
+function arteDaCaneca() {
+  const m = S.dentro, q = MUGS[m.mug].r * Math.PI / 2, d = m.layers.filter(l => l.w < m.pw * .7), lado = d.filter(l => l.x < -q / 2), L = lado.length ? lado.map(l => ({...l, side: -1, x: l.x + q})) : d.filter(l => Math.abs(l.x) <= q / 2);
+  S.bg = {...m.bg}; S.faces = {}; S.layers = []; sel = null; if (L.length) boxTemplate({s: {bg: m.bg, layers: L}});
+}
+function entraEmb(tocar) {
+  const m = plano(), {emb, ...can} = m; setSpin(false); sel = null; faceId = 'frente'; bgFace = ''; foldTo = 0; stash.emb ??= 'embsuporte';
+  S = {...structuredClone(BOX), box: stash.emb, dims: paraCaneca(stash.emb, can), auto: true, ...structuredClone(emb || {}), scene: can.scene, sCol: can.sCol, sImg: can.sImg, dentro: structuredClone(can)};
+  if (emb) { const d = paraCaneca(S.box, can), old = {...S}; S.dims = S.auto ? d : [...S.dims.slice(0, 3), ...d.slice(3)]; if (S.dims.join() !== old.dims.join()) { sizeNet(S); refitBox(old); } } else { sizeNet(S); arteDaCaneca(); }
+  refreshAll(); if (!MODELO) { vendo = true; commit(); vendo = false; } setFold(mug.vazia); goal = -.45; if (tocar) { const eu = mug; setTimeout(() => { if (mug === eu && foldTo === eu.vazia) setFold(1); }, 5200); }
+}
+function saiEmb() { S = plano(); sel = null; setSpin(false); refreshAll(); if (!MODELO) { vendo = true; commit(); vendo = false; } }
+$('embArte').onclick = () => { arteDaCaneca(); refreshAll(); commit(); say('Arte da caneca colocada na caixa. Para voltar, toque em desfazer.'); };
+$('embCli').onchange = e => { S.mostra = e.target.checked; commit(); };
+if (!MODELO) for (const [k, m] of Object.entries(BOXES)) if (m.caneca) { const b = el('button', {type: 'button', title: m.dica, onclick: () => { const f = foldTo || mug.vazia; stash.emb = k; S.auto = true; setBox(k, paraCaneca(k, S.dentro)); mug.setFold(0); setFold(f); }}, el('img', {src: k + '.webp', alt: '', width: 200, height: 200}), m.n); b.dataset.k = k; $('embs').append(b); }
+
 function setBox(kind, dims) { const old = {...S}; S.box = kind; S.dims = dims; sizeNet(S); refitBox(old); refreshAll(); commit(); }
 /** Modelo pronto na caixa: o desenho de um lado da caneca vai para a frente e para trás. */
 function boxTemplate(t) {
   const m = structuredClone(t.s), q = Math.PI * 4.1 / 2, L = m.layers.filter(l => l.side === -1); S.bg = m.bg; S.faces = {}; S.layers = []; if (m.cor) S.cCord = m.cor;
   const box = L.map(l => { const [w, h] = layerSize({r: 0, ...l}, imgs); return [(l.x || 0) - w / 2, (l.y || 0) - h / 2, (l.x || 0) + w / 2, (l.y || 0) + h / 2]; }), x0 = Math.min(...box.map(b => b[0])), y0 = Math.min(...box.map(b => b[1])), x1 = Math.max(...box.map(b => b[2])), y1 = Math.max(...box.map(b => b[3]));
   for (const id of N().main) { const p = N().byId[id], f = p.face, c = center(p), a = f.r * Math.PI / 180, s = Math.min(f.w * .9 / (x1 - x0), f.h * .92 / (y1 - y0)); for (const l of L) { const u = ((l.x || 0) - (x0 + x1) / 2) * s, v = ((l.y || 0) - (y0 + y1) / 2) * s, {side, ...k} = l; S.layers.push({...k, id: uid(), w: l.w * s, x: c[0] + u * Math.cos(a) - v * Math.sin(a), y: c[1] + u * Math.sin(a) + v * Math.cos(a), r: (l.r || 0) + f.r}); } }
-  const deco = L.find(l => l.t === 'shp' && l.s !== 'circulo'); if (deco) for (const id of ['lado1', 'lado2']) S.layers.push({...onFace({t: 'shp', s: deco.s, c: deco.c, c2: deco.c2, w: 2}, id), id: uid()}); sel = null;
+  const deco = L.find(l => l.t === 'shp' && l.s !== 'circulo'); if (deco) for (const id of ['lado1', 'lado2']) if (N().byId[id]?.face) S.layers.push({...onFace({t: 'shp', s: deco.s, c: deco.c, c2: deco.c2, w: 2}, id), id: uid()}); sel = null;
 }
 function applyTemplate(t) {
   if (isBox()) return boxTemplate(t);
@@ -389,37 +424,42 @@ function drawTpls() { $('tpls').replaceChildren(...TEMPLATES.map(t => { const ke
 function drawMugIcon(g, w, h, k) { const m = MUGS[k], s = h * .8 / 14.5, top = h * .9 - m.h * s, x = w * .42; g.lineWidth = 6; g.strokeStyle = '#a02c54'; g.lineJoin = 'round'; g.beginPath();
   handleTurn(m).forEach(([a, b], i) => g[i ? 'lineTo' : 'moveTo'](x + a * s, h * .9 - b * s)); g.stroke(); g.fillStyle = '#f9e1e6'; g.lineWidth = 4; g.beginPath(); g.moveTo(x - m.rt * s, top); g.lineTo(x + m.rt * s, top); g.lineTo(x + m.rb * s, h * .9); g.lineTo(x - m.rb * s, h * .9); g.closePath(); g.fill(); g.stroke(); }
 for (const [k, m] of Object.entries(MUGS)) { const b = el('button', {type: 'button', onclick: () => { S.mug = k; const old = {...S}; S.pw = m.pw; S.ph = m.ph; S.cRim = m.rim || S.cIn; rescale(old, MUGS[old.mug].r); refreshAll(); commit(); }}, mini(200, 170, (g, w, h) => drawMugIcon(g, w, h, k)), m.n); b.dataset.k = k; $('mugs').append(b); }
-for (const [k, m] of Object.entries(BOXES)) { const b = el('button', {type: 'button', onclick: () => setBox(k, [...m.dims])}, mini(200, 150, (g, w, h) => { const n = net(k, m.dims), s = Math.min(w * .92 / n.w, h * .92 / n.h); g.translate((w - n.w * s) / 2, (h - n.h * s) / 2); g.fillStyle = '#f9e1e6'; for (const p of n.P) { g.beginPath(); trace(g, p.pts, s); g.fill(); } g.strokeStyle = '#a02c54'; g.lineWidth = 2.5; for (const c of n.cuts) { g.beginPath(); c.forEach(([x, y], i) => g[i ? 'lineTo' : 'moveTo'](x * s, y * s)); g.stroke(); } g.lineWidth = 1.5; g.setLineDash([5, 4]); for (const [a, b] of n.folds) { g.beginPath(); g.moveTo(a[0] * s, a[1] * s); g.lineTo(b[0] * s, b[1] * s); g.stroke(); } }), m.n); b.dataset.k = k; $('boxes').append(b); }
-[0, 1, 2].forEach(i => { $('d' + i).onchange = e => { const d = [...S.dims], v = parseFloat(e.target.value); if (d[i] === null) return; d[i] = clamp(v || BOXES[S.box].dims[i], 2, i === 2 ? 40 : 30); setBox(S.box, d); }; });
-document.querySelectorAll('[data-kind]').forEach(b => { b.onclick = () => { if (b.dataset.kind === S.kind) return; stash[S.kind] = JSON.stringify(S); const s = stash[b.dataset.kind]; if (s) S = JSON.parse(s); else { S = fresh(b.dataset.kind); applyTemplate(TEMPLATES[isBox() ? 1 : 0]); } sel = null; currentId = null; $('nome').value = ''; refreshAll(); commit(); say(''); }; });
+for (const [k, m] of Object.entries(BOXES)) { if (m.caneca) continue; const b = el('button', {type: 'button', onclick: () => setBox(k, [...m.dims])}, mini(200, 150, (g, w, h) => { const n = net(k, m.dims), s = Math.min(w * .92 / n.w, h * .92 / n.h); g.translate((w - n.w * s) / 2, (h - n.h * s) / 2); g.fillStyle = '#f9e1e6'; for (const p of n.P) { g.beginPath(); trace(g, p.pts, s); g.fill(); } g.strokeStyle = '#a02c54'; g.lineWidth = 2.5; for (const c of n.cuts) { g.beginPath(); c.forEach(([x, y], i) => g[i ? 'lineTo' : 'moveTo'](x * s, y * s)); g.stroke(); } g.lineWidth = 1.5; g.setLineDash([5, 4]); for (const [a, b] of n.folds) { g.beginPath(); g.moveTo(a[0] * s, a[1] * s); g.lineTo(b[0] * s, b[1] * s); g.stroke(); } }), m.n); b.dataset.k = k; $('boxes').append(b); }
+[0, 1, 2].forEach(i => { $('d' + i).onchange = e => { const d = [...S.dims], v = parseFloat(e.target.value); if (d[i] === null) return; d[i] = clamp(v || (isEmb() ? paraCaneca(S.box, S.dentro) : BOXES[S.box].dims)[i], 2, i === 2 ? 40 : 30); S.auto = false; setBox(S.box, d); }; });
+document.querySelectorAll('[data-kind]').forEach(b => { b.onclick = () => { if (b.dataset.kind === tipo()) return; stash[tipo()] = JSON.stringify(plano()); const s = stash[b.dataset.kind]; if (s) S = JSON.parse(s); else { S = fresh(b.dataset.kind); applyTemplate(TEMPLATES[isBox() ? 1 : 0]); } sel = null; currentId = null; $('nome').value = ''; refreshAll(); commit(); say(''); }; });
 let shownKind = '';
 /** Mostra só o que serve para caneca ou para caixa. */
 function showKind() {
-  const x = isBox(); document.body.classList.toggle('box', x); document.querySelectorAll('.sub.caixa').forEach(n => { n.hidden = !x; }); document.querySelectorAll('.sub.caneca').forEach(n => { n.hidden = x; }); $('where').hidden = $('bgW').hidden = $('fold').hidden = !x; $('tabObj').textContent = x ? 'Caixa' : 'Caneca';
-  document.querySelectorAll('[data-kind]').forEach(b => b.setAttribute('aria-pressed', b.dataset.kind === S.kind)); const v = document.querySelectorAll('[data-v]'); (x ? ['Trás', 'Frente', 'Lado'] : ['Alça à esquerda', 'Frente', 'Alça à direita']).forEach((t, i) => { v[i].textContent = t; }); $('cli').textContent = document.body.classList.contains('cli') ? 'Voltar a editar' : x ? 'Só a caixa' : 'Só a caneca';
-  if (shownKind !== S.kind) { shownKind = S.kind; goal = null; setSpin(false); view.dist = 42; view.el = x ? 10 : 13; view.yaw = x ? 0 : .42; if (x) setFold(0); drawTpls(); }
-  if (x) { S.dims.forEach((d, i) => { $('d' + i).value = d ?? ''; }); $('d1L').hidden = S.dims[1] === null; $('cordL').hidden = !N().cords.length; drawFaces(); }
+  const x = isBox(); document.body.classList.toggle('box', x); document.querySelectorAll('.sub.caixa').forEach(n => { n.hidden = !x; }); document.querySelectorAll('.sub.caneca').forEach(n => { n.hidden = x; }); $('where').hidden = $('bgW').hidden = !x; const e = isEmb(); document.body.classList.toggle('emb', e); $('fold').hidden = !x && !(MODELO && S.emb && S.emb.mostra !== false); $('abre').hidden = !e; $('tabEmb').hidden = tipo() !== 'caneca';
+  if (!MODELO) { $(e ? 't-emb' : 't-arte').append($('arteCorpo')); $(e ? 'embMed' : 'cxMed').append($('medidas')); $('embCli').checked = S.mostra !== false; const a = abaAtual(); if (e && (a === 'arte' || a === 'caneca')) abaPara('emb'); if (!e && a === 'emb') abaPara('arte'); }
+  if (e) { $('embNota').textContent = BOXES[S.box].dica; stash.emb = S.box; } $('tabObj').textContent = tipo() === 'caixa' ? 'Caixa' : 'Caneca';
+  document.querySelectorAll('[data-kind]').forEach(b => b.setAttribute('aria-pressed', b.dataset.kind === tipo())); const v = document.querySelectorAll('[data-v]'); (x ? ['Trás', 'Frente', 'Lado'] : ['Alça à esquerda', 'Frente', 'Alça à direita']).forEach((t, i) => { v[i].textContent = t; }); $('cli').textContent = document.body.classList.contains('cli') ? 'Voltar a editar' : x ? 'Só a caixa' : 'Só a caneca';
+  const vista = e ? 'emb' : S.kind; if (shownKind !== vista) { shownKind = vista; goal = null; setSpin(false); view.dist = 42; view.el = x ? 10 : 13; view.yaw = x ? 0 : .42; setFold(0); drawTpls(); }
+  if (x) { S.dims.slice(0, 3).forEach((d, i) => { $('d' + i).value = d ?? ''; }); $('d1L').hidden = S.dims[1] === null; $('cordL').hidden = !N().cords.length; drawFaces(); }
 }
 for (const [n, c] of [['Branca', '#ffffff'], ['Rosa', '#f29ab5'], ['Vermelha', '#c8202f'], ['Amarela', '#f4c430'], ['Verde', '#3f8f5b'], ['Azul clara', '#7fc1e3'], ['Azul', '#1f4fa3'], ['Lilás', '#b79ad6'], ['Preta', '#1d1a1b']]) { const b = el('button', {type: 'button', title: n + ' na alça e no interior', onclick: () => { S.cHandle = S.cIn = S.mug === 'esmaltada' ? '#ffffff' : c; S.cRim = c; refreshAll(); commit(); }}); b.style.background = c; b.setAttribute('aria-label', n + ' na alça e no interior'); $('combos').append(b); }
 for (const [k, s] of Object.entries(SCENES)) { if (k === 'foto') continue; const b = el('button', {type: 'button', onclick: () => setScene(k)}, mini(240, 130, (g, w, h) => { if (k === 'transparente') { for (let y = 0; y < h; y += 13) for (let x = 0; x < w; x += 13) { g.fillStyle = (x + y) / 13 % 2 ? '#fff' : '#e5d8d5'; g.fillRect(x, y, 13, 13); } return; } paintBackdrop(g, w, h, {...S, scene: k}); if (s.table) g.drawImage(tableTexture(s.table).image, 0, 0, 1024, 400, 0, h * .62, w, h * .38); }), s.n); b.dataset.k = k; $('scenes').append(b); }
 function setScene(k) { S.scene = k; pressed(); dirty = true; commit(); }
-function pressed() { $('mugs').querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', b.dataset.k === S.mug)); $('boxes').querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', b.dataset.k === S.box)); $('scenes').querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', b.dataset.k === S.scene)); }
+function pressed() { $('mugs').querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', b.dataset.k === S.mug)); $('boxes').querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', b.dataset.k === S.box)); $('embs').querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', b.dataset.k === S.box)); $('scenes').querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', b.dataset.k === S.scene)); }
 const cm = v => v.toLocaleString('pt-BR');
 const paper = () => { const a = Math.max(S.pw, S.ph), b = Math.min(S.pw, S.ph), f = [['A4', 29.7, 21], ['A3', 42, 29.7]].find(q => a <= q[1] - .6 && b <= q[2] - .4); return f || ['sob medida', a + 2, b + 2]; };
 function notes() { if (isBox()) { const p = paper(), t = `Molde aberto: ${cm(Math.round(S.pw * 10) / 10)} × ${cm(Math.round(S.ph * 10) / 10)} cm.`; $('edNote').textContent = 'Toque em um lado e envie a imagem, ou arraste a arte para onde quiser.';
+    $('bPng').hidden = !!N().partes; if (N().partes) { const fs = folhas(true), g = fs.filter(f => f.w > FOLHA[0] + .05 || f.h > FOLHA[1] + .05), q = paraCaneca(S.box, S.dentro), ap = q.slice(0, 3).some((v, i) => S.dims[i] < v - .35);
+      $('netNote').textContent = (ap ? 'Atenção: com essa medida a caneca fica apertada ou não cabe. ' : 'Medida feita para a sua caneca. ') + `Sai em ${fs.length} folhas A4, com abas para colar uma parte na outra.` + (g.length ? ` ${g.length === 1 ? 'Uma folha passa' : g.length + ' folhas passam'} da área de corte da A4 (18,4 × 25,4 cm): use papel maior.` : '');
+      $('bxNote').textContent = 'A caixa sai dividida em folhas que cabem na A4. As abas compridas entre as partes são de colar.'; return; }
     $('netNote').textContent = t + (p[0] === 'A4' ? ' Cabe em uma folha A4.' : p[0] === 'A3' ? ' Não cabe na A4: diminua as medidas ou use folha A3.' : ' Maior que a A3: diminua as medidas.'); $('bxNote').textContent = `Só a caixa aberta mede ${medida().map(v => cm(Math.round(v * 10) / 10)).join(' × ')} cm. Com apliques a folha fica maior: a medida certa está no nome do arquivo. O PDF sai em folha ${p[0]}: imprima em “tamanho real” (100%).`; return; }
   const n = Math.min(3, Math.max(1, Math.floor(28.7 / S.ph))); [...$('nA4').options].forEach(o => o.disabled = +o.value > n); if (+$('nA4').value > n) $('nA4').value = n;
   $('edNote').textContent = `Área de ${cm(S.pw)} × ${cm(S.ph)} cm.` + (sides().length > 1 ? ' As linhas marcam o centro de cada lado da caneca.' : '');
   $('prNote').textContent = `A arte sai com ${cm(S.pw)} × ${cm(S.ph)} cm. Imprima o PDF em “tamanho real” (100%), sem ajustar à página.` + (S.pw > 20.4 ? ' Como passa da largura do A4, ela vai deitada na folha.' : ''); }
 function refreshAll() { showKind(); colors.forEach(f => f()); $('pw').value = S.pw; $('ph').value = S.ph; rebuildMug(); pressed(); drawPats(); notes(); buildProps(); listLayers(); drawEd(); loadFonts(); }
 let fontKey = '';
-async function loadFonts(all) { const f = all ? FONTS : [...new Set(S.layers.filter(l => l.font).map(l => l.font))], k = f.join(); if (k === fontKey) return; fontKey = k;
-  await Promise.all(f.map(n => document.fonts.load(`700 40px "${n}"`, 'Aãç').catch(() => {}))); touchArt(); if (all) drawTpls(); }
+async function loadFonts(all) { const f = all ? FONTS : [...new Set([...S.layers, ...(S.dentro?.layers || [])].filter(l => l.font).map(l => l.font))], k = f.join(); if (k === fontKey) return; fontKey = k;
+  await Promise.all(f.map(n => document.fonts.load(`700 40px "${n}"`, 'Aãç').catch(() => {}))); if (dentro) dentro.suja = true; touchArt(); if (all) drawTpls(); }
 
 /* ---------- baixar ---------- */
 const use = n => window.claude?.use ? window.claude.use(n).catch(() => null) : Promise.resolve(null);
 const dlP = use('downloads');
-const slug = () => ($('nome').value || S.kind).toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || S.kind;
+const slug = () => ($('nome').value || tipo()).concat(isEmb() ? ' embalagem' : '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || tipo();
 async function give(data, name) {
   const dl = await dlP;
   if (dl) { try { await dl.save({filename: name, data}); say('Pronto: ' + name); } catch (e) { if (name.endsWith('.dxf') && !['declined', 'rate_limited'].includes(e?.code)) return give(await zip(data, name), name.replace('.dxf', '-dxf.zip')); say(e?.code === 'declined' ? 'Download cancelado.' : e?.code === 'rate_limited' ? 'Já há um download esperando a sua confirmação.' : 'Não consegui baixar aqui. Abra o simulador no navegador do computador.'); } return; }
@@ -444,7 +484,7 @@ function three3() {
 $('dVid').onclick = e => job(e.target, 'Gerando o vídeo…', async () => {
   if (!window.VideoEncoder) throw Object.assign(new Error('codec'), {pt: 'Este navegador não grava vídeo. Use o Chrome ou o Edge no computador.'});
   const {Muxer, ArrayBufferTarget} = await import('https://cdn.jsdelivr.net/npm/mp4-muxer@5.2.2/build/mp4-muxer.mjs');
-  const [w, h] = size().map(v => Math.round(v * 1080 / Math.min(...size()) / 2) * 2), fps = 30, x3 = isBox(), f0 = mug.fold, FN = x3 ? Math.round((window.quadros || 240) * .55) : 0, N = (window.quadros || 240) + FN, v0 = x3 ? 0 : view.yaw; let cfg = null, err = null;
+  const [w, h] = size().map(v => Math.round(v * 1080 / Math.min(...size()) / 2) * 2), fps = 30, x3 = isBox(), f0 = mug.fold, FN = x3 ? Math.round((window.quadros || 240) * (isEmb() ? .95 : .55)) : 0, N = (window.quadros || 240) + FN, v0 = x3 ? 0 : view.yaw; let cfg = null, err = null;
   for (const codec of ['avc1.640034', 'avc1.640028', 'avc1.4D0028', 'avc1.42E028']) { const c = {codec, width: w, height: h, bitrate: 12e6, framerate: fps}; if ((await VideoEncoder.isConfigSupported(c).catch(() => ({}))).supported) { cfg = c; break; } }
   if (!cfg) throw Object.assign(new Error('codec'), {pt: 'Este navegador não grava vídeo em MP4. Use o Chrome ou o Edge.'});
   const mux = new Muxer({target: new ArrayBufferTarget(), video: {codec: 'avc', width: w, height: h, frameRate: fps}, fastStart: 'in-memory'});
@@ -469,7 +509,10 @@ function netCanvas(lines, white) {
 }
 const jpg = async c => new Uint8Array(await (await toBlob(c, 'image/jpeg', .96)).arrayBuffer());
 $('bPdf').onclick = e => job(e.target, 'Preparando o molde…', async () => {
-  const [, a, b] = paper(), land = S.pw >= S.ph, W = land ? a : b, H = land ? b : a, c = netCanvas($('lin').checked, true), pages = [{w: W, h: H, items: [{jpg: await jpg(c), pxW: c.width, pxH: c.height, x: (W - S.pw) / 2, y: (H - S.ph) / 2, w: S.pw, h: S.ph}]}], ups = S.layers.filter(l => l.up);
+  const pages = [];
+  if (N().partes) for (const f of folhas(true)) { const W = Math.max(21, f.w + 1.2), H = Math.max(29.7, f.h + 1.2), c = document.createElement('canvas'); c.width = Math.round(W * K3); c.height = Math.round(H * K3); const g = c.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height); for (const q of f.itens) { const o = pedaco(q, false, $('lin').checked); g.drawImage(o.c, Math.round((o.x + (W - f.w) / 2) * K3), Math.round((o.y + (H - f.h) / 2) * K3)); } pages.push({w: W, h: H, items: [{jpg: await jpg(c), pxW: c.width, pxH: c.height, x: 0, y: 0, w: W, h: H}]}); }
+  else { const [, a, b] = paper(), land = S.pw >= S.ph, W = land ? a : b, H = land ? b : a, c = netCanvas($('lin').checked, true); pages.push({w: W, h: H, items: [{jpg: await jpg(c), pxW: c.width, pxH: c.height, x: (W - S.pw) / 2, y: (H - S.ph) / 2, w: S.pw, h: S.ph}]}); }
+  const ups = S.layers.filter(l => l.up);
   if (ups.length) { let pg, x = 1, y = 1, row = 0; for (const l of ups) { const u = upCanvas(l, 300 / 2.54), g = u.canvas.getContext('2d'); g.globalCompositeOperation = 'destination-over'; g.fillStyle = '#fff'; g.fillRect(0, 0, u.canvas.width, u.canvas.height); if (x + u.w > 20) { x = 1; y += row + .5; row = 0; } if (!pg || y + u.h > 28.7) { pg = {w: 21, h: 29.7, items: []}; pages.push(pg); x = y = 1; row = 0; } pg.items.push({jpg: await jpg(u.canvas), pxW: u.canvas.width, pxH: u.canvas.height, x, y, w: u.w, h: u.h}); x += u.w + .5; row = Math.max(row, u.h); } }
   await give(pdf(pages), slug() + '-molde.pdf'); });
 // A base da Portrait tem uns 21 cm de largura: molde deitado sai em pé, igual no PNG e no DXF. A medida vai no nome do arquivo.
@@ -500,9 +543,31 @@ function caixaExata() {
   g.strokeStyle = '#8a8a8a'; g.lineWidth = 2; for (const [a, b] of n.folds) { const t = Math.hypot(b[0] - a[0], b[1] - a[1]), d = Math.min(.3, t / 4) / t, at = u => [(a[0] + (b[0] - a[0]) * u) * K3, (a[1] + (b[1] - a[1]) * u) * K3]; for (const [u, v] of [[0, d], [1 - d, 1]]) { g.beginPath(); g.moveTo(...at(u)); g.lineTo(...at(v)); g.stroke(); } }
   g.globalCompositeOperation = 'destination-in'; g.drawImage(m, 0, 0); return c;
 }
-function folhas() {
-  const n = netFinal(), F0 = {w: n.w, h: n.h, itens: [{c: null, x: 0, y: 0}], cuts: [...n.cuts], folds: n.folds}, out = [F0], larg = Math.max(n.w, FOLHA[0]); let F = F0, x = 0, y = n.h + .5, row = 0;
-  for (const l of S.layers.filter(l => l.up)) { const u = upCanvas(l, K3); if (x && x + u.w > larg) { x = 0; y += row + .4; row = 0; } if (y + u.h > FOLHA[1] && (F === F0 || y)) { F = {w: 0, h: 0, itens: [], cuts: [], folds: []}; out.push(F); x = y = row = 0; }
+/** Encaixa os pedaços da embalagem no menor número de folhas, girando quando ajuda. */
+function encaixe(partes) {
+  const fs = [], pecas = partes.map(p => ({p, a: p.w * p.h})).sort((a, b) => b.a - a.a), G = .3;
+  for (const {p} of pecas) { let ok = null;
+    for (const f of fs) { for (const gira of [false, true]) { const w = gira ? p.h : p.w, h = gira ? p.w : p.h, X = [0, ...f.q.map(q => q.x + q.w + G)], Y = [0, ...f.q.map(q => q.y + q.h + G)];
+        for (const y of Y) for (const x of X) if (!ok && x + w <= FOLHA[0] + .05 && y + h <= FOLHA[1] + .05 && f.q.every(q => x >= q.x + q.w + G - 1e-6 || q.x >= x + w + G - 1e-6 || y >= q.y + q.h + G - 1e-6 || q.y >= y + h + G - 1e-6)) ok = {f, x, y, w, h, gira}; } if (ok) break; }
+    if (!ok) { const f = {q: []}, gira = p.w > FOLHA[0] + .05 && p.h <= p.w; fs.push(f); ok = {f, x: 0, y: 0, w: gira ? p.h : p.w, h: gira ? p.w : p.h, gira}; }
+    ok.f.q.push({...ok, p}); }
+  return fs.map(f => { const F = {w: Math.max(...f.q.map(q => q.x + q.w)), h: Math.max(...f.q.map(q => q.y + q.h)), itens: [], cuts: [], folds: []};
+    for (const q of f.q) { const {p} = q, v = ([x, y]) => q.gira ? [q.x + p.h - (y - p.y), q.y + x - p.x] : [q.x + x - p.x, q.y + y - p.y]; F.cuts.push(...p.cuts.map(l => l.map(v))); F.folds.push(...p.folds.map(l => l.map(v))); F.itens.push({...q, c: null}); } return F; });
+}
+/** Um pedaço em 300 DPI: exato na linha de corte, ou com 2 mm de sobra para o PDF. */
+function pedaco(q, exato, linhas) {
+  const {p} = q, k = K3, c = document.createElement('canvas'), b = exato ? 0 : .2; c.width = Math.round((p.w + b * 2) * k); c.height = Math.round((p.h + b * 2) * k); const g = c.getContext('2d'); g.translate((b - p.x) * k, (b - p.y) * k);
+  const corte = new Path2D(); for (const l of p.cuts) { l.forEach(([x, y], i) => corte[i ? 'lineTo' : 'moveTo'](x * k, y * k)); corte.closePath(); }
+  g.fill(corte, 'evenodd'); if (b) { g.lineJoin = 'round'; g.lineWidth = b * 2 * k; g.stroke(corte); }
+  const a = document.createElement('canvas'); a.width = c.width; a.height = c.height; const h = a.getContext('2d'); h.fillStyle = '#fff'; h.fillRect(0, 0, a.width, a.height); h.translate((b - p.x) * k, (b - p.y) * k); h.imageSmoothingQuality = 'high'; paintArt(h, S, k, imgs);
+  g.save(); g.setTransform(1, 0, 0, 1, 0, 0); g.globalCompositeOperation = 'source-in'; g.drawImage(a, 0, 0); g.restore(); g.globalCompositeOperation = 'source-atop'; g.strokeStyle = '#8a8a8a';
+  if (linhas) { g.lineWidth = 3; g.stroke(corte); g.setLineDash([18, 14]); }
+  g.lineWidth = linhas ? 3 : 2; for (const [s, e] of p.folds) { const t = Math.hypot(e[0] - s[0], e[1] - s[1]), d = linhas ? .5 : Math.min(.3, t / 4) / t, at = u => [(s[0] + (e[0] - s[0]) * u) * k, (s[1] + (e[1] - s[1]) * u) * k]; for (const [u, w] of [[0, d], [1 - d, 1]]) { g.beginPath(); g.moveTo(...at(u)); g.lineTo(...at(w)); g.stroke(); } }
+  if (!q.gira) return {c, x: q.x - b, y: q.y - b}; const o = document.createElement('canvas'); o.width = c.height; o.height = c.width; const r = o.getContext('2d'); r.translate(o.width, 0); r.rotate(Math.PI / 2); r.drawImage(c, 0, 0); return {c: o, x: q.x - b, y: q.y - b};
+}
+function folhas(soCaixa) {
+  const pt = N().partes, n = pt ? null : netFinal(), out = pt ? encaixe(pt) : [{w: n.w, h: n.h, itens: [{c: null, x: 0, y: 0}], cuts: [...n.cuts], folds: n.folds}], F0 = pt ? null : out[0], larg = Math.max(n?.w || 0, FOLHA[0]); let F = F0, x = 0, y = pt ? 99 : n.h + .5, row = 0; if (soCaixa) return out;
+  for (const l of S.layers.filter(l => l.up)) { const u = upCanvas(l, K3); if (x && x + u.w > larg) { x = 0; y += row + .4; row = 0; } if (!F || (y + u.h > FOLHA[1] && (F === F0 || y))) { F = {w: 0, h: 0, itens: [], cuts: [], folds: []}; out.push(F); x = y = row = 0; }
     const dx = x, dy = y, cs = contorno(l), ug = u.canvas.getContext('2d');
     // Vãos pequenos entre as letras ficam brancos, senão a Silhouette cortaria furinhos.
     ug.setTransform(1, 0, 0, 1, 0, 0); ug.globalCompositeOperation = 'destination-over'; ug.fillStyle = '#fff'; for (const c of cs) { ug.beginPath(); c.forEach(([a, b], i) => ug[i ? 'lineTo' : 'moveTo'](a * K3, b * K3)); ug.fill(); }
@@ -510,17 +575,17 @@ function folhas() {
   return out;
 }
 const nomeFolha = (fs, i, tipo) => slug() + (fs.length > 1 ? '-folha' + (i + 1) : '') + tipo + [fs[i].w, fs[i].h].map(v => v.toFixed(2).replace('.', ',')).join('x') + 'cm';
-$('bSil').onclick = e => job(e.target, 'Preparando o arquivo…', async () => { const fs = folhas(); fs[0].itens[0].c = caixaExata();
+$('bSil').onclick = e => job(e.target, 'Preparando o arquivo…', async () => { const fs = folhas(); if (N().partes) for (const f of fs) f.itens = f.itens.map(q => q.p ? pedaco(q, true) : q); else fs[0].itens[0].c = caixaExata();
   for (const [i, p] of fs.entries()) { const c = document.createElement('canvas'); c.width = Math.round(p.w * K3); c.height = Math.round(p.h * K3); const g = c.getContext('2d'); for (const t of p.itens) g.drawImage(t.c, Math.round(t.x * K3), Math.round(t.y * K3)); await give(await pngWithDpi(await toBlob(c), 300), nomeFolha(fs, i, '-silhouette-') + '.png'); } });
 $('bDxf').onclick = e => job(e.target, 'Preparando o corte…', async () => { const fs = folhas(); for (const [i, p] of fs.entries()) await give(dxf(p), nomeFolha(fs, i, '-corte-') + '.dxf'); });
 
 /* ---------- rascunho neste navegador ---------- */
 const idb = new Promise(r => { try { const q = indexedDB.open('canecas', 1); q.onupgradeneeded = () => { q.result.createObjectStore('rascunho'); q.result.createObjectStore('modelos'); }; q.onsuccess = () => r(q.result); q.onerror = () => r(null); } catch { r(null); } });
 const idbDo = async (st, mode, fn) => { const d = await idb; if (!d) return null; return new Promise(r => { try { const q = fn(d.transaction(st, mode).objectStore(st)); q.onsuccess = () => r(q.result); q.onerror = () => r(null); } catch { r(null); } }); };
-const usedKeys = s => [...new Set([...s.layers.map(l => l.img), s.sImg].filter(Boolean))];
+const usedKeys = s0 => { const s = plano(s0); return [...new Set([...s.layers, ...(s.emb?.layers || [])].map(l => l.img).concat(s.sImg).filter(Boolean))]; };
 let dt = 0;
 function saveDraft() { clearTimeout(dt); dt = setTimeout(writeDraft, 500); }
-function writeDraft() { if (MODELO) return; const files = {}, other = S.kind === 'caixa' ? 'caneca' : 'caixa'; [...usedKeys(S), ...(stash[other] ? usedKeys(JSON.parse(stash[other])) : [])].forEach(k => { const i = imgs.get(k); if (i) files[k] = {blob: i.blob, asset: i.asset}; }); return idbDo('rascunho', 'readwrite', s => s.put({state: JSON.stringify(S), other: stash[other], files, id: currentId, grupo: grupoId, nome: $('nome').value}, 'atual')); }
+function writeDraft() { if (MODELO) return; const files = {}, other = tipo() === 'caixa' ? 'caneca' : 'caixa'; [...usedKeys(S), ...(stash[other] ? usedKeys(JSON.parse(stash[other])) : [])].forEach(k => { const i = imgs.get(k); if (i) files[k] = {blob: i.blob, asset: i.asset}; }); return idbDo('rascunho', 'readwrite', s => s.put({state: JSON.stringify(plano()), other: stash[other], files, id: currentId, grupo: grupoId, nome: $('nome').value}, 'atual')); }
 $('nome').oninput = saveDraft;
 addEventListener('pagehide', () => { clearTimeout(dt); writeDraft(); });
 
@@ -558,14 +623,14 @@ const tipoDe = s => s.kind + ':' + (s.kind === 'caixa' ? s.box : s.mug), nomeTip
 async function gravar(asNew) {
     let antes = !asNew && models.find(m => m.id === currentId), nome = $('nome').value.trim();
     // Outro molde ou outra caneca vira um modelo novo, para nunca apagar o que já estava salvo.
-    if (SITE && antes) { const tipo = antes.tipo || tipoDe(JSON.parse((await nuvem.modelo(antes.id)).state)); if (tipo !== tipoDe(S)) { if (nome === antes.nome) nome = ''; antes = null; } }
+    if (SITE && antes) { const tipo = antes.tipo || tipoDe(JSON.parse((await nuvem.modelo(antes.id)).state)); if (tipo !== tipoDe(plano())) { if (nome === antes.nome) nome = ''; antes = null; } }
     // Escolher outra festa guarda uma cópia nela; o modelo da primeira festa continua lá.
     if (SITE && antes?.grupo && antes.grupo !== grupoId && grupos.some(g => g.id === antes.grupo)) antes = null;
     if (SITE && asNew && nome && models.some(m => m.grupo === grupoId && m.nome === nome)) nome += ' 2';
-    const id = antes ? antes.id : (!asNew && !SITE && currentId) || uid(), files = {}; nome ||= nomeTipo(S);
+    const id = antes ? antes.id : (!asNew && !SITE && currentId) || uid(), files = {}; nome ||= nomeTipo(plano());
     const f0 = mug.fold; if (isBox()) mug.setFold(1); const t = shot(240, 240, {...view, yaw: isBox() ? -.55 : view.yaw}), thumb = t.toDataURL('image/jpeg', .72); if (isBox()) mug.setFold(f0);
     for (const k of usedKeys(S)) { const i = imgs.get(k); if (!i) continue; if (SITE) files[k] = await nuvem.subir(i.blob); else if (db) { if (!i.asset) i.asset = (await assets.upload(i.blob)).id; files[k] = i.asset; } else files[k] = i.blob; }
-    const state = JSON.stringify(S), doc = SITE ? await nuvem.salvar(id, {nome, state, files, thumb, grupo: grupoId, tipo: tipoDe(S), marca: nuvem.marca(state + nome)}) : {nome, state, files, thumb, em: Date.now()};
+    const state = JSON.stringify(plano()), doc = SITE ? await nuvem.salvar(id, {nome, state, files, thumb, grupo: grupoId, tipo: tipoDe(plano()), marca: nuvem.marca(state + nome)}) : {nome, state, files, thumb, em: Date.now()};
     if (SITE && antes?.link && !doc.link) grupos = await nuvem.grupos();
     if (db) await db.doc('modelos/' + id).set(doc); else { if (!SITE) await idbDo('modelos', 'readwrite', s => s.put({id, ...doc}, id)); models = [...models.filter(m => m.id !== id), {id, ...doc}]; }
     currentId = id; $('nome').value = nome; if (!db) listModels(); saveDraft(); drawLink(); say('Modelo salvo: ' + nome + (SITE ? ', em ' + grupoAtual().nome : ''));
@@ -583,11 +648,11 @@ async function openModel(m) {
   try { if (SITE && !m.state) m = {...m, ...await nuvem.modelo(m.id)};
     await carrega(m.files); }
   catch (e) { console.error(e); return say('Não consegui abrir as imagens desse modelo. Confira a internet e tente de novo.'); }
-  const v = JSON.parse(m.state); stash[S.kind] = JSON.stringify(S); S = {...fresh(v.kind), ...v}; currentId = m.id; if (m.id) grupoId = m.grupo || null; $('nome').value = m.nome; sel = null; refreshAll(); commit(); if (SITE) listModels(); say('Modelo aberto: ' + m.nome);
+  const v = JSON.parse(m.state); stash[tipo()] = JSON.stringify(plano()); S = {...fresh(v.kind), ...v}; currentId = m.id; if (m.id) grupoId = m.grupo || null; $('nome').value = m.nome; sel = null; refreshAll(); commit(); if (SITE) listModels(); say('Modelo aberto: ' + m.nome);
 }
 
 /* ---------- link do cliente ---------- */
-const dlg = $('dlg'), grupoAtual = () => SITE && grupos.find(g => g.id === grupoId), estado = () => nuvem.marca(JSON.stringify(S) + $('nome').value.trim());
+const dlg = $('dlg'), grupoAtual = () => SITE && grupos.find(g => g.id === grupoId), estado = () => nuvem.marca(JSON.stringify(plano()) + $('nome').value.trim());
 const linkDe = m => location.origin + '/c/' + m.link;
 const salvo = () => { const m = models.find(m => m.id === currentId); return !!m && m.grupo === grupoId && m.marca === estado(); };
 const mudou = g => { const ms = models.filter(m => m.grupo === g.id), p = g.pub || {}; return !salvo() || g.linkNome !== g.nome || ms.length !== Object.keys(p).length || ms.some(m => p[m.id] !== m.em); };
@@ -626,7 +691,7 @@ async function enviar() {
   if (!grupoAtual()) return pedeGrupo(null, enviar);
   let g = null; const tinha = !!grupoAtual().link; await job($('lk'), tinha ? 'Atualizando o link…' : 'Gerando o link…', async () => {
     if (!salvo()) await gravar(false); const pub = grupoAtual().pub || {}, falta = models.filter(m => m.grupo === grupoId && pub[m.id] !== m.em); let n = 0;
-    for (const m of falta) { say(`Enviando ${m.nome} (${++n} de ${falta.length})…`); let s0 = S; if (m.id !== currentId) { const d = await nuvem.modelo(m.id); s0 = JSON.parse(d.state); await carrega(d.files); }
+    for (const m of falta) { say(`Enviando ${m.nome} (${++n} de ${falta.length})…`); let s0 = plano(); if (m.id !== currentId) { const d = await nuvem.modelo(m.id); s0 = JSON.parse(d.state); await carrega(d.files); }
       let files; for (const px of [1600, 1200, 900, 600]) { files = await leves(px, s0); if (JSON.stringify(files).length < 3.4e6) break; } await nuvem.item(grupoId, {modelo: m.id, state: JSON.stringify(s0), files}); }
     const f0 = mug.fold; if (isBox()) mug.setFold(1); const capa = shot(1200, 630, {...view, yaw: isBox() ? -.55 : view.yaw}).toDataURL('image/jpeg', .8); if (isBox()) mug.setFold(f0);
     g = await nuvem.publicar(grupoId, {capa}); grupos = [...grupos.filter(x => x.id !== g.id), g]; listModels(); say(tinha ? 'Link atualizado. O cliente já vê esta versão.' : 'Link criado.');
@@ -636,7 +701,7 @@ $('lk').onclick = () => SITE ? enviar() : abreDlg('Link do cliente', nota('Os li
 $('lkVer').onclick = () => mostraLink(grupoAtual(), 'Link da festa');
 $('nome').addEventListener('input', drawLink);
 // Modelo inteiro em um arquivo, para levar deste simulador para o site.
-$('expo').onclick = e => job(e.target, 'Preparando o modelo…', async () => { const files = {}; for (const k of usedKeys(S)) { const i = imgs.get(k); if (i) files[k] = await nuvem.paraUrl(i.blob); } await give(new Blob([JSON.stringify({simulador: 1, nome: $('nome').value, state: JSON.stringify(S), files})], {type: 'application/json'}), slug() + '-modelo.json'); });
+$('expo').onclick = e => job(e.target, 'Preparando o modelo…', async () => { const files = {}; for (const k of usedKeys(S)) { const i = imgs.get(k); if (i) files[k] = await nuvem.paraUrl(i.blob); } await give(new Blob([JSON.stringify({simulador: 1, nome: $('nome').value, state: JSON.stringify(plano()), files})], {type: 'application/json'}), slug() + '-modelo.json'); });
 $('impo').onchange = async e => { const f = e.target.files[0]; e.target.value = ''; if (!f) return; try { const j = JSON.parse(await f.text()); if (!j.simulador) throw 0; const files = {}; for (const [k, u] of Object.entries(j.files)) files[k] = nuvem.deUrl(u); await openModel({id: null, nome: String(j.nome || ''), state: j.state, files}); drawLink(); } catch { say('Este arquivo não é um modelo do simulador.'); } };
 
 async function abreCliente() {

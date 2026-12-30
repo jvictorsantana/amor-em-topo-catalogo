@@ -27,7 +27,7 @@
 <main>
   <section id="stage" aria-label="Modelo em 3D">
     <p id="load">Preparando o simulador…</p>
-    <button type="button" id="fold" hidden>Montar</button>
+    <div id="acoes"><button type="button" id="fold" hidden>Montar</button><button type="button" id="abre" hidden>Ver molde aberto</button></div>
     <div id="itens" hidden><button type="button" id="ante" aria-label="Modelo anterior">‹</button><p role="status"><b id="itNome"></b><span id="itN"></span></p><button type="button" id="prox" aria-label="Próximo modelo">›</button></div>
     <div class="views" role="group" aria-label="Lado à mostra">
       <button type="button" data-v="e">Alça à esquerda</button><button type="button" data-v="f">Frente</button><button type="button" data-v="d">Alça à direita</button>
@@ -38,12 +38,13 @@
     <nav role="tablist">
       <button role="tab" type="button" data-t="arte" aria-selected="true">Arte</button>
       <button role="tab" type="button" data-t="caneca" aria-selected="false" id="tabObj">Caneca</button>
+      <button role="tab" type="button" data-t="emb" aria-selected="false" id="tabEmb">Embalagem</button>
       <button role="tab" type="button" data-t="cena" aria-selected="false">Cenário</button>
       <button role="tab" type="button" data-t="baixar" aria-selected="false">Baixar</button>
       <button role="tab" type="button" data-t="meus" aria-selected="false">Meus modelos</button>
     </nav>
 
-    <section class="tab" id="t-arte">
+    <section class="tab" id="t-arte"><div id="arteCorpo" class="sub">
       <div class="ed"><canvas id="ed" tabindex="0" aria-label="Área da arte. Arraste os itens para mudar de lugar"></canvas></div>
       <p class="note" id="edNote"></p>
       <div class="btns">
@@ -60,16 +61,16 @@
       <h2>Modelos prontos para editar</h2><div class="grid mod" id="tpls"></div>
       <h2>Itens da arte</h2><div id="layers"></div>
       <button type="button" class="btn" id="clear">Limpar a arte</button>
-    </section>
+    </div>    </section>
 
     <section class="tab" id="t-caneca" hidden>
       <div class="caixa sub">
         <h2>Molde da caixa</h2><div class="grid mug" id="boxes"></div>
-        <h2>Tamanho da caixa pronta</h2>
+        <div id="cxMed"><div id="medidas" class="sub"><h2>Tamanho da caixa pronta</h2>
         <div class="row tri"><label>Largura (cm)<input type="number" id="d0" min="2" max="30" step="0.1"></label><label id="d1L">Lateral (cm)<input type="number" id="d1" min="2" max="30" step="0.1"></label><label>Altura (cm)<input type="number" id="d2" min="2" max="40" step="0.1"></label></div>
         <p class="note" id="netNote"></p>
         <h2>Cores</h2>
-        <div class="row"><label>Papel por dentro<input type="color" id="cPaper"></label><label id="cordL">Fita ou alça<input type="color" id="cCord"></label></div>
+        <div class="row"><label>Papel por dentro<input type="color" id="cPaper"></label><label id="cordL">Fita ou alça<input type="color" id="cCord"></label></div></div></div>
       </div>
       <div class="caneca sub">
       <h2>Tipo de caneca</h2><div class="grid mug" id="mugs"></div>
@@ -83,6 +84,15 @@
       <div class="row"><label>Largura (cm)<input type="number" id="pw" min="5" max="30" step="0.1"></label><label>Altura (cm)<input type="number" id="ph" min="3" max="20" step="0.1"></label></div>
       <p class="note">Meça a sua caneca e a sua prensa. Essas medidas valem para o arquivo de impressão.</p>
       </div>
+    </section>
+
+    <section class="tab" id="t-emb" hidden>
+      <h2>Caixa para a caneca</h2><div class="grid mug" id="embs"></div>
+      <p class="note" id="embNota"></p>
+      <button type="button" class="btn" id="embArte">Usar a arte da caneca na caixa</button>
+      <label class="chk"><input type="checkbox" id="embCli" checked>Mostrar a embalagem no link do cliente</label>
+      <details class="gr"><summary><b>Medidas e cores da caixa</b></summary><div id="embMed"></div></details>
+      <h2>Arte da caixa</h2>
     </section>
 
     <section class="tab" id="t-cena" hidden>

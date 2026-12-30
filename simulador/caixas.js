@@ -230,6 +230,72 @@ export const BOXES = {
   }},
 };
 
+/* ---------- embalagens de caneca ----------
+ * Medidas: [largura, fundo, altura, raio embaixo, raio em cima, altura da caneca, ponta da alça, altura do pé da alça].
+ * `c` em para(c) são as medidas da caneca. Cada painel tem f = pedaço em que é cortado; os pedaços se colam por emendas.
+ * De 0 até `vazia` a caixa monta sem a caneca; daí até 1 a caneca entra e a caixa fecha em volta.
+ */
+const VAZIA = .62;
+const naCaneca = c => [c.rb, c.rt, c.h, c.lado, c.pe], meio = (w, r, lado) => (w - lado - r) / 2 + r;
+/** Tira com o fundo no meio, frente para cima e trás para baixo, aberta nos lados. parede(v) devolve os painéis de um lado, com v contado a partir do fundo. */
+function tira(w, d, parede) {
+  const P = [{id: 'fundo', pts: rect(0, 0, w, d / 2), f: 0}, {id: 'fundo2', pts: rect(0, d / 2, w, d / 2), parent: 'fundo', edge: [[0, d / 2], [w, d / 2]], ang: 0, plain: true, f: 1, em: 'filho'}];
+  for (const [suf, v] of [['', ([x, y]) => [x, -y]], ['2', ([x, y]) => [w - x, d + y]]]) for (const p of parede()) {
+    const nome = i => i === 'fundo' ? 'fundo' + suf : suf ? {frente: 'tras', teto: 'teto-tras', topo: 'topo-tras'}[i] : i, q = {...p, id: nome(p.id), parent: nome(p.parent), pts: p.pts.map(v), edge: p.edge.map(v), holes: p.holes?.map(h => h.map(v)), f: suf ? 1 : 0};
+    if (p.face) q.face = {...p.face, n: suf ? p.face.n.replace('Frente', 'Trás').replace('da frente', 'de trás') : p.face.n, c: v(p.face.c), r: suf ? 180 : 0}; P.push(q); }
+  return {P, pose: [90, 0], cabe: [w / 2, -d / 2, 0], partes: true, vazia: VAZIA};
+}
+/** Suporte em A: a frente e as costas se encontram na alça e a caneca aparece pelo recorte, que segue o corpo dela. */
+function suporte(w, d, h, rb, rt, hm, corte) {
+  const s = Math.hypot(h, d / 2), co = h / s, si = d / 2 / s, v1 = Math.min((hm + .15) / co, s - 4), N = 26, meia = v => { const y = v * co, r = rb + (rt - rb) * Math.min(1, y / hm) + .12, z = d / 2 - v * si; return r > z ? Math.min(w / 2 - .8, Math.sqrt(r * r - z * z)) : 0; };
+  let v0 = .8; while (v0 < v1 - 1 && !meia(v0)) v0 += .02;
+  const L = Array.from({length: N + 1}, (_, i) => { const v = v0 + (v1 - v0) * (i / N) ** 2; return [meia(v), v]; }), janela = [...L.map(([a, v]) => [w / 2 + a, v]).reverse(), ...L.map(([a, v]) => [w / 2 - a, v])], {fora, furo, livre} = corte(s);
+  return tira(w, d, () => [{id: 'frente', pts: fora, parent: 'fundo', edge: [[0, 0], [w, 0]], ang: 90 + Math.atan2(d / 2, h) / R, t: [0, .5], abre: .36, holes: [janela, furo], face: {n: 'Frente', c: [w / 2, (v1 + livre) / 2], w: w * .9, h: Math.max(1, livre - v1 - .5), r: 0}}]);
+}
+const coracaoEm = (x, y, l) => Array.from({length: 40}, (_, i) => { const t = i / 40 * Math.PI * 2; return [x + 16 * Math.sin(t) ** 3 / 32 * l, y + (13 * Math.cos(t) - 5 * Math.cos(2 * t) - 2 * Math.cos(3 * t) - Math.cos(4 * t)) / 32 * l]; });
+/** Reparte uma caixa de quatro lados em frente, trás e laterais, para cada pedaço caber na folha. */
+function reparte(x, w, h, r, lado, d) {
+  const f = {frente: 0, fundo: 0, encaixe: 0, tras: 1, tampa: 1, lingueta: 1, cola: 1, lado1: 2, aba1: 2, pala1: 2, lado2: 3, aba2: 3, pala2: 3}, t = {pala1: [.85, .92], pala2: [.85, .92], tampa: [.88, 1], lingueta: [.86, .95]};
+  for (const p of x.P) { if (f[p.id] !== undefined) p.f = f[p.id]; if (t[p.id]) p.t = t[p.id]; if (/^lado/.test(p.id)) p.em = 'pai'; if (p.id === 'tras') p.em = 'filho'; }
+  bottomCedo(x.P); return {P: x.P, cabe: [meio(w, r, lado), -h, -d / 2], partes: true, vazia: VAZIA};
+}
+const bottomCedo = P => { for (const p of P) if (/^(aba|fundo|encaixe)/.test(p.id)) p.t = p.id === 'fundo' ? [.44, .6] : p.id === 'encaixe' ? [.36, .54] : [.36, .5]; };
+/** Altura do suporte: a maior que ainda deixa cada metade caber na folha A4. */
+const altoA4 = (c, sobra) => { const m = c.r + .65; return Math.min(c.h + sobra, Math.max(c.h + 7.6, Math.sqrt(Math.max(0, (24.05 - m) ** 2 - m * m)))); };
+const cheia = c => [c.r + c.lado + .6, 2 * c.r + .5, c.h + .4, ...naCaneca(c)];
+Object.assign(BOXES, {
+  embsuporte: {n: 'Suporte com alça', caneca: true, dica: 'A caneca encaixa no recorte e a alça dela fica para fora.', para: c => [2 * c.r + 2.3, 2 * c.r + 1.3, altoA4(c, 8.4), ...naCaneca(c)], make(w, d, h, rb, rt, hm) {
+    return suporte(w, d, h, rb, rt, hm, s => ({fora: [[0, 0], ...arc(1.5, s - 1.5, 1.5, 180, 90), ...arc(w - 1.5, s - 1.5, 1.5, 90, 0), [w, 0]], furo: slot(w / 2 - 2.7, s - 3, 5.4, 2, .98), livre: s - 3.1}));
+  }},
+  embcoracao: {n: 'Suporte coração', caneca: true, dica: 'Igual ao suporte com alça, com a parte de cima em coração.', para: c => [2 * c.r + 2.3, 2 * c.r + 1.3, altoA4(c, 8.9), ...naCaneca(c)], make(w, d, h, rb, rt, hm) {
+    const q = w / 4; return suporte(w, d, h, rb, rt, hm, s => ({fora: [[0, 0], ...arc(q, s - q, q, 180, 0, 16), ...arc(3 * q, s - q, q, 180, 0, 16).slice(1), [w, 0]], furo: coracaoEm(w / 2, s - q - 1.7, 3.8), livre: s - q - 3.7}));
+  }},
+  emblaco: {n: 'Janela com laço', caneca: true, dica: 'Fecha com fita nos furos de cima. A alça da caneca fica para fora.', para: c => [2 * c.r + 1.2, 2 * c.r + .4, c.h + .5, ...naCaneca(c)], make(w, d, h) {
+    const hr = d * .36, s = Math.hypot(hr, d / 2), b = Math.atan2(d / 2, hr) / R, a = w * .17, y0 = h * .3, y1 = h * .94, q = w / 2 - a, T = h + s, H = 2.3, arco = [[a, y0], [w - a, y0], ...Array.from({length: 25}, (_, i) => { const g = i / 24 * Math.PI; return [w / 2 + Math.cos(g) * q, y1 - q * .55 + Math.sin(g) * q * .55]; })];
+    const x = tira(w, d, () => [
+      {id: 'frente', pts: rect(0, 0, w, h), parent: 'fundo', edge: [[0, 0], [w, 0]], ang: 90, t: [0, .4], abre: .3, holes: [arco], face: {n: 'Frente', c: [w / 2, h * .15], w: w * .9, h: h * .25, r: 0}},
+      {id: 'teto', pts: rect(0, h, w, s), parent: 'frente', edge: [[0, h], [w, h]], ang: b - .3, t: [.2, .56], abre: .95, face: {n: 'Teto da frente', c: [w / 2, h + s / 2], w: w * .9, h: s * .86, r: 0}},
+      {id: 'topo', pts: rect(0, T, w, H), parent: 'teto', edge: [[0, T], [w, T]], ang: -(b - .3), t: [.2, .56], abre: .95, holes: [.32, .68].map(k => hole(w * k, T + H * .55, .22))}]);
+    const Y = h + hr + H * .55, v = l => l.map(([X, y, z]) => [X, z - d / 2, -y]), m = w / 2, e = w * .18, laco = k => [[m, Y, .3], [m + k * 1.1, Y + .95, .5], [m + k * 2.3, Y + .85, .6], [m + k * 2.2, Y - .15, .6]], ponta = k => [[m, Y, .3], [m + k * .7, Y - .9, .7], [m + k * 1.2, Y - 2.1, 1.5]];
+    x.cords = [{pts: v([[m - e, Y, -.2], [m - e, Y, .2], [m, Y, .28], [m + e, Y, .2], [m + e, Y, -.2]]), r: .12}, ...[-1, 1].flatMap(k => [{pts: v(laco(k)), closed: true, r: .12}, {pts: v(ponta(k)), r: .11}])]; return x;
+  }},
+  embvisor: {n: 'Caixa com visor', caneca: true, dica: 'Fechada, com janela na frente. Cole acetato por dentro.', para: cheia, make(w, d, h, rb, rt, hm, lado) {
+    const x = BOXES.cubo.make(w, d, h), F = x.P.find(p => p.id === 'frente'), g = w * .12, H = h * .6; F.holes = [slot(g, g * .8, w - 2 * g, H, 1.2)]; F.face = face('Frente', w * .05, g * .8 + H + .2, w * .9, h - g * .8 - H - .4); return reparte(x, w, h, Math.max(rb, rt), lado, d);
+  }},
+  embalca: {n: 'Alça para fora', caneca: true, dica: 'Caixa menor: a alça da caneca passa pelo lado aberto.', para: c => [2 * c.r + .5, 2 * c.r + .5, c.h + .4, ...naCaneca(c)], make(w, d, h, rb, rt, hm, lado, pe) {
+    const x = BOXES.cubo.make(w, d, h), F = x.P.find(p => p.id === 'frente'), D = x.P.find(p => p.id === 'lado2'), g = w * .16, H = h * .58, k = 1.3, m = w + d / 2, yb = h - Math.max(.8, pe - .5);
+    F.holes = [slot(g, g * .7, w - 2 * g, H, 1.1)]; F.face = face('Frente', w * .05, g * .7 + H + .2, w * .9, h - g * .7 - H - .4);
+    D.pts = [[w, 0], [m - k, 0], ...arc(m, yb - k, k, 180, 0), [m + k, 0], [w + d, 0], [w + d, h], [w, h]]; delete D.face; x.P = x.P.filter(p => p.id !== 'pala2');
+    const o = reparte(x, w, h, Math.max(rb, rt), lado, d); o.cabe[0] = w / 2; return o;
+  }},
+  embmaleta: {n: 'Maleta com alça', caneca: true, dica: 'As abas dos lados prendem na alça da caixa.', para: cheia, make(w, d, h, rb, rt, hm, lado) {
+    const x = BOXES.lancheira.make(w, d, h), o = reparte(x, w, h, Math.max(rb, rt), lado, d);
+    for (const p of o.P) { if (/^(teto|alca)-/.test(p.id)) { p.f = p.id.endsWith('frente') ? 0 : 1; p.t = [.84, .97]; } if (/^orelha-/.test(p.id)) { p.f = p.id.endsWith('1') ? 2 : 3; p.t = [.94, 1]; } if (p.id === 'fundo') { p.f = 4; p.em = 'filho'; } if (p.id === 'encaixe') p.f = 4; } return o;
+  }},
+  embfechada: {n: 'Caixa fechada', caneca: true, dica: 'Toda fechada, com espaço para arte nos seis lados.', para: cheia, make(w, d, h, rb, rt, hm, lado) { return reparte(BOXES.cubo.make(w, d, h), w, h, Math.max(rb, rt), lado, d); }},
+});
+for (const b of Object.values(BOXES)) if (b.para) b.dims = b.para({r: 4.1, rb: 4.1, rt: 4.1, h: 9.5, lado: 7.6, pe: 1.35});
+
 const cache = new Map();
 /** Molde pronto, com o canto de cima à esquerda em 0,0. */
 export function net(kind, dims) {
@@ -237,8 +303,15 @@ export function net(kind, dims) {
   const m = BOXES[kind].make(...dims), all = m.P.flatMap(p => p.pts), x0 = Math.min(...all.map(p => p[0])), y0 = Math.min(...all.map(p => p[1])), mv = ([x, y]) => [x - x0, y - y0];
   const P = m.P.map(p => ({...p, pts: p.pts.map(mv), edge: p.edge?.map(mv), holes: p.holes?.map(h => h.map(mv)), crease: p.crease?.map(c => c.map(mv)), face: p.face && {...p.face, c: mv(p.face.c)}}));
   const n = {P, w: Math.max(...all.map(p => p[0])) - x0, h: Math.max(...all.map(p => p[1])) - y0, pose: m.pose || [0, 0], cords: m.cords || [], main: m.main || ['frente', 'tras'], extra: m.extra || 0, o: [-x0, -y0]};
-  n.faces = P.filter(p => p.face); n.byId = Object.fromEntries(P.map(p => [p.id, p])); Object.assign(n, outline(P));
+  n.vazia = m.vazia; n.cabe = m.cabe && [m.cabe[0] - x0, m.cabe[1] + y0, m.cabe[2]]; n.faces = P.filter(p => p.face); n.byId = Object.fromEntries(P.map(p => [p.id, p])); Object.assign(n, outline(P)); if (m.partes) n.partes = pedacos(P);
   if (cache.size > 40) cache.clear(); cache.set(key, n); return n;
+}
+/** Pedaços cortados à parte. Na divisa entre dois pedaços entra uma aba de colar, com a arte do vizinho por baixo. */
+function pedacos(P) {
+  const G = []; for (const p of P) (G[p.f] ||= []).push(p);
+  const by = Object.fromEntries(P.map(p => [p.id, p])), abas = G.map(() => []);
+  for (const p of P) if (p.parent && by[p.parent].f !== p.f) { const dono = p.em === 'pai' ? by[p.parent] : p; abas[dono.f].push({id: 'emenda-' + p.id, pts: tab(...p.edge, 1.3, dono.pts, .4), edge: p.edge, plain: p.plain}); }
+  return G.map((g, i) => { const Q = [...g.map(p => (p.parent && by[p.parent].f !== p.f ? {...p, edge: undefined} : p)), ...abas[i]], a = Q.flatMap(p => p.pts), x = Math.min(...a.map(p => p[0])), y = Math.min(...a.map(p => p[1])); return {P: Q, x, y, w: Math.max(...a.map(p => p[0])) - x, h: Math.max(...a.map(p => p[1])) - y, ...outline(Q)}; });
 }
 /** Separa as linhas de corte (contorno) das linhas de vinco. */
 function outline(P) {
@@ -277,14 +350,15 @@ export function buildBox(S) {
   }
   const cords = n.cords.map(c => { const cv = new THREE.CatmullRomCurve3(c.pts.map(([x, y, z]) => new THREE.Vector3(x + n.o[0], y - n.o[1], z)), !!c.closed, 'catmullrom', c.closed ? .1 : .5), m = new THREE.Mesh(new THREE.TubeGeometry(cv, 90, c.r, 12, !!c.closed), cord); m.castShadow = true; pose.add(m); return m; });
   const lean = new THREE.Quaternion().setFromEuler(new THREE.Euler(-9 * R, 0, 0)), end = new THREE.Quaternion().setFromEuler(new THREE.Euler(n.pose[0] * R, 0, n.pose[1] * R)), q = new THREE.Vector3();
-  const api = {group, parts, outer, height: 10, width: 10, fold: -1, net: n, setFold(t) {
+  const M = n.vazia || 0, clip = v => Math.min(1, Math.max(0, v)), abre = u => ease(clip(u / .16)) * (1 - ease(clip((u - .56) / .4))), base = new THREE.Vector3(), cima = new THREE.Vector3(0, 1, 0).applyQuaternion(end.clone().invert()); let dentro = null;
+  const api = {group, parts, vazia: M, poe(g) { dentro = g; base.set(...n.cabe); g.quaternion.copy(end).invert(); pose.add(g); }, outer, height: 10, width: 10, fold: -1, net: n, setFold(t) {
     api.fold = t;
-    for (const o of Object.values(parts)) { const {p, axis, sign} = o.userData; if (axis) o.quaternion.setFromAxisAngle(axis, sign * p.ang * R * ease(Math.min(1, Math.max(0, (t - p.t?.[0]) / (p.t?.[1] - p.t?.[0]) || 0)))); }
-    for (const c of cords) { const v = Math.max(0, (t - .93) / .07); c.visible = v > 0; }
-    pose.position.set(0, 0, 0); pose.quaternion.slerpQuaternions(lean, end, ease(t)); const keep = group.rotation.y; group.rotation.y = 0; const pp = group.position.clone(); group.position.set(0, 0, 0); group.updateMatrixWorld(true);
+    for (const o of Object.values(parts)) { const {p, axis, sign} = o.userData, k = p.abre && t > M ? 1 - p.abre * abre((t - M) / (1 - M)) : 1; if (axis) o.quaternion.setFromAxisAngle(axis, sign * p.ang * k * R * ease(Math.min(1, Math.max(0, (t - p.t?.[0]) / (p.t?.[1] - p.t?.[0]) || 0)))); }
+    for (const c of cords) { const v = M ? Math.max(0, 1 - Math.abs(t - M) / .03, (t - .95) / .05) : Math.max(0, (t - .93) / .07); c.visible = v > 0; }
+    pose.position.set(0, 0, 0); const pt = ease(M ? Math.min(1, t / (M * .9)) : t); pose.quaternion.slerpQuaternions(lean, end, pt); if (dentro) { const u = Math.min(1, Math.max(0, ((t - M) / (1 - M) - .1) / .45)); dentro.visible = t > M + .001; dentro.position.copy(base).addScaledVector(cima, .06 + (1 - u) ** 2 * 26); } const keep = group.rotation.y; group.rotation.y = 0; const pp = group.position.clone(); group.position.set(0, 0, 0); group.updateMatrixWorld(true);
     const lo = [1e9, 1e9, 1e9], hi = [-1e9, -1e9, -1e9]; for (const [o, a] of probe) { q.copy(a).applyMatrix4(o.matrixWorld); ['x', 'y', 'z'].forEach((k, i) => { lo[i] = Math.min(lo[i], q[k]); hi[i] = Math.max(hi[i], q[k]); }); }
     pose.position.set(-(lo[0] + hi[0]) / 2, -lo[1] + .01, -(lo[2] + hi[2]) / 2); group.rotation.y = keep; group.position.copy(pp);
-    api.height = hi[1] - lo[1] + n.extra * Math.max(0, (t - .93) / .07); const wx = hi[0] - lo[0], wz = hi[2] - lo[2]; api.width = wx + (Math.hypot(wx, wz) - wx) * ease(t); api.depth = wz;
+    api.height = hi[1] - lo[1] + n.extra * Math.max(0, (t - .93) / .07); const wx = hi[0] - lo[0], wz = hi[2] - lo[2]; api.width = wx + (Math.hypot(wx, wz) - wx) * pt; api.depth = wz;
   }, recolor(s) { for (const [m, c] of [[back, s.cPaper], [cord, s.cCord]]) { m.color.set(c).multiplyScalar(m === cord ? .85 : .55); m.emissive.set(c).multiplyScalar(m === cord ? .12 : .32); } }};
   // Apliques: peças coladas por cima, um pouco afastadas do papel.
   const ups = new THREE.Group(); let upMeshes = [];
