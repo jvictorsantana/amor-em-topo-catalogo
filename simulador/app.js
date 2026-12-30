@@ -5,6 +5,7 @@ import {BOXES, net, buildBox, facing, inside, trace} from './caixas.js';
 import {MUGS, buildMug, handleTurn} from './canecas.js';
 import {SCENES, paintBackdrop, tableTexture} from './cenarios.js';
 import * as nuvem from './nuvem.js';
+import {doPc, nomeLetra, chaveDe, registra, doComputador, faltam} from './fontes.js';
 import {sheet, pdf, dxf, zip, pngWithDpi} from './arquivos.js';
 
 const $ = id => document.getElementById(id);
@@ -103,12 +104,19 @@ function paintNet() {
   for (const o of Object.values(mug.parts)) for (const m of o.children) if (m.isMesh && m.material.side === THREE.FrontSide) { const fresh = !m.material.map; m.material.map = m.material.emissiveMap = wrapTex; if (fresh) m.material.needsUpdate = true; }
   mug.setUps(S.layers.filter(l => l.up).map(l => ({...upCanvas(l, k), x: S.pw / 2 + l.x, y: S.ph / 2 + l.y, r: l.r, panel: panelAt(N(), l, S)?.id})));
 }
+/** Tira a sobra transparente em volta, por igual dos dois lados, para o centro não mudar. */
+function apara(c, k) {
+  const W = c.width, H = c.height, d = c.getContext('2d').getImageData(0, 0, W, H).data; let x = 0, y = 0;
+  for (let j = 0; j < H; j++) for (let i = 0; i < W; i++) if (d[(j * W + i) * 4 + 3]) { x = Math.max(x, Math.abs(i + .5 - W / 2)); y = Math.max(y, Math.abs(j + .5 - H / 2)); }
+  const l = Math.max(0, Math.floor(W / 2 - x - 1)), t = Math.max(0, Math.floor(H / 2 - y - 1)), o = document.createElement('canvas'); o.width = Math.max(1, W - 2 * l); o.height = Math.max(1, H - 2 * t); o.getContext('2d').drawImage(c, -l, -t); return {canvas: o, w: o.width / k, h: o.height / k};
+}
 /** Peça avulsa com contorno branco, como sai do recorte. */
 function upCanvas(l, k) {
-  const [w, h] = layerSize(l, imgs), b = .16, c = document.createElement('canvas'); c.width = Math.ceil((w + b * 2) * k); c.height = Math.ceil((h + b * 2) * k); const g = c.getContext('2d'), s = document.createElement('canvas'); s.width = c.width; s.height = c.height; const q = s.getContext('2d');
+  let [w, h] = layerSize(l, imgs); const b = .16, c = document.createElement('canvas'); if (l.t === 'txt') { const f = h; w += f; h += f; } // letra enfeitada passa da caixa do texto
+  c.width = Math.ceil((w + b * 2) * k); c.height = Math.ceil((h + b * 2) * k); const g = c.getContext('2d'), s = document.createElement('canvas'); s.width = c.width; s.height = c.height; const q = s.getContext('2d');
   q.translate(c.width / 2, c.height / 2); if (l.fx) q.scale(-1, 1); paintItem(q, l, k, imgs);
   for (let i = 0; i < 24; i++) g.drawImage(s, Math.cos(i * Math.PI / 12) * b * k, Math.sin(i * Math.PI / 12) * b * k); g.globalCompositeOperation = 'source-in'; g.fillStyle = '#ffffff'; g.fillRect(0, 0, c.width, c.height); g.globalCompositeOperation = 'source-over'; g.drawImage(s, 0, 0);
-  return {canvas: c, w: w + b * 2, h: h + b * 2};
+  return l.t === 'txt' ? apara(c, k) : {canvas: c, w: w + b * 2, h: h + b * 2};
 }
 let bgTex = null, bgKey = '';
 function setBackdrop(w, h) {
@@ -271,21 +279,36 @@ const btn = (t, fn, cls = 'btn') => el('button', {type: 'button', textContent: t
 let syncers = [];
 function field(label, type, prop, opt = {}) {
   const l = layer(), i = el(opt.tag || 'input', opt.tag ? {} : {type}); i.id = 'p-' + prop; Object.assign(i, opt.attrs || {});
-  if (opt.options) i.append(...opt.options.map(o => new Option(o, o)));
+  if (opt.options) i.append(...opt.options.map(o => new Option(nomeLetra(o), o)));
   const put = () => { const c = layer(); if (c) i.value = c[prop] ?? opt.def ?? ''; }; put(); syncers.push(put);
   if (opt.options) [...i.options].forEach(o => { o.style.fontFamily = `"${o.value}"`; });
-  i.oninput = () => { l[prop] = type === 'range' ? +i.value : i.value; touchArt(); if (prop === 'font') loadFonts(); if (prop === 'text') listLayers(); };
+  i.oninput = () => { l[prop] = type === 'range' ? +i.value : i.value; touchArt(); if (prop === 'font') loadFonts(); if (prop === 'text') listLayers(); if (prop === 'font' || prop === 'text') avisaLetra(l); };
   i.onchange = commit; return el('label', {textContent: label}, i);
+}
+const letras = atual => [...new Set([...[...imgs.keys()].filter(doPc), ...(doPc(atual) ? [atual] : []), ...FONTS])];
+function avisaLetra(l) { const p = $('p-falta'); if (!p) return; let t = ''; if (doPc(l.font)) { if (!imgs.has(l.font)) t = `A fonte ${nomeLetra(l.font)} não veio com este modelo. Escolha a fonte de novo.`; else { const f = faltam(l.font, l.text || ''); if (f.length) t = `Esta fonte não tem: ${f.join(' ')}. ${f.length > 1 ? 'Esses sinais saem' : 'Esse sinal sai'} com outra letra.`; } } p.textContent = t; p.hidden = !t; }
+/** Guarda uma imagem ou uma fonte do modelo, pronta para desenhar. */
+async function poeArq(k, blob, asset) { if (doPc(k)) { try { imgs.set(k, {blob: await registra(k, blob), asset}); } catch (e) { console.warn(e.message); } } else imgs.set(k, {el: await toImg(blob), blob, asset}); }
+async function usaFonte(l, nome, blob) { const k = chaveDe(nome); if (!imgs.has(k)) imgs.set(k, {blob: await registra(k, blob)}); const a = S.layers.find(x => x.id === l.id); if (!a) return; a.font = k; fontKey = ''; loadFonts(); buildProps(); touchArt(); commit(); say('Letra trocada para ' + nome + '.'); }
+function abreFontes(l) {
+  const busca = el('input', {type: 'search', placeholder: 'Procurar pelo nome'}), av = nota('Abrindo as fontes…'), ul = el('div', {className: 'fts'}), amostra = ((l.text || '').split('\n')[0].trim() || 'Amor em Topo').slice(0, 26); busca.setAttribute('aria-label', 'Procurar fonte pelo nome'); let fs = [];
+  const escolhe = async (nome, b) => { try { await usaFonte(l, nome, await b()); dlg.close(); } catch (e) { av.textContent = e.pt || 'Não consegui abrir essa fonte.'; } };
+  const mostra = () => { const q = busca.value.trim().toLowerCase(), v = fs.filter(f => f.nome.toLowerCase().includes(q)); ul.replaceChildren(...v.map(f => { const a = el('span', {className: 'am', textContent: amostra}); a.style.fontFamily = `"${f.familia.replace(/["\\]/g, '')}"`; a.style.fontWeight = /black|heavy/i.test(f.estilo) ? 900 : /bold/i.test(f.estilo) ? 700 : 400; a.style.fontStyle = /ital|obli/i.test(f.estilo) ? 'italic' : 'normal'; return el('button', {type: 'button', onclick: () => escolhe(f.nome, f.blob)}, el('span', {className: 'nm', textContent: f.nome + (f.nova ? ' · nova' : '')}), a); })); if (fs.length) av.textContent = v.length ? `${v.length} ${v.length === 1 ? 'fonte' : 'fontes'}. Instalou outra agora? Feche o navegador inteiro e abra de novo, ou envie o arquivo dela aqui embaixo.` : 'Nenhuma fonte com esse nome.'; };
+  const le = async () => { try { fs = await doComputador(); busca.hidden = false; mostra(); } catch (e) { busca.hidden = true; av.textContent = e.pt + ' ' + (!SITE ? 'Para ver a lista, abra o simulador pelo site, no Chrome ou no Edge. Aqui dá para enviar o arquivo da fonte.' : e.tipo === 'sem' ? 'Use o Chrome ou o Edge no computador, ou envie o arquivo da fonte.' : 'Clique no ícone ao lado do endereço do site, permita “Fontes” e abra esta janela de novo. Ou envie o arquivo da fonte.'); } };
+  const arq = el('input', {type: 'file', accept: '.ttf,.otf,.woff,.woff2', className: 'vh', id: 'arqFonte', onchange: () => { const f = arq.files[0]; if (f) escolhe(f.name.replace(/\.[^.]+$/, ''), async () => f); }}), env = el('label', {className: 'btn', textContent: 'Enviar arquivo da fonte'}); env.htmlFor = 'arqFonte';
+  busca.oninput = mostra; busca.hidden = true; abreDlg('Fontes do meu computador', busca, av, ul, el('div', {className: 'btns'}, arq, env, fecha())); le();
 }
 const syncProps = () => syncers.forEach(f => f());
 function buildProps() {
   const l = layer(), box = $('props'); syncers = []; box.replaceChildren(); if (!l) return;
   const row = (...k) => el('div', {className: 'row'}, ...k);
   if (l.t === 'txt') box.append(field('Texto', '', 'text', {tag: 'textarea', attrs: {rows: 2}}),
-    row(field('Letra', '', 'font', {tag: 'select', options: FONTS}), field('Cor da letra', 'color', 'c')),
+    row(field('Letra', '', 'font', {tag: 'select', options: letras(l.font)}), field('Cor da letra', 'color', 'c')),
+    el('p', {className: 'note', id: 'p-falta', hidden: true}), btn('Usar fontes do meu computador', () => abreFontes(l)),
     row(field('Cor do contorno', 'color', 'sc', {def: '#ffffff'}), field('Contorno', 'range', 'sw', {def: 0, attrs: {min: 0, max: 1, step: .05}})),
     field('Curvar o texto', 'range', 'arc', {def: 0, attrs: {min: -180, max: 180, step: 5}}));
   if (l.t === 'shp') box.append(row(field('Cor', 'color', 'c'), field('Segunda cor', 'color', 'c2')));
+  if (l.t === 'txt') avisaLetra(l);
   box.append(row(field('Tamanho', 'range', 'w', {attrs: {min: .5, max: 30, step: .1}}), field('Girar', 'range', 'r', {attrs: {min: -180, max: 180, step: 1}})));
   if (isBox()) { const c = (t, k) => { const i = el('input', {type: 'checkbox', checked: !!l[k], id: 'p-' + k, onchange: () => { l[k] = i.checked; if (k === 'up') buildProps(); touchArt(); commit(); }}); return el('label', {className: 'chk'}, i, t); };
     box.append(c('Aplique colado por cima (em relevo)', 'up')); if (!l.up) box.append(c('Aparecer só neste lado, sem passar da dobra', 'only')); }
@@ -503,7 +526,7 @@ $('dPdf').onclick = e => job(e.target, 'Preparando a folha…', async () => { co
 function netCanvas(lines, white) {
   const k = 300 / 2.54, n = N(), c = document.createElement('canvas'); c.width = Math.round(S.pw * k); c.height = Math.round(S.ph * k); const g = c.getContext('2d'); g.lineJoin = 'round'; g.lineWidth = .4 * k;
   for (const p of n.P) { g.beginPath(); trace(g, p.pts, k); g.fill(); g.stroke(); }
-  const a = document.createElement('canvas'); a.width = c.width; a.height = c.height; const q = a.getContext('2d'); q.imageSmoothingQuality = 'high'; paintArt(q, S, k, imgs); g.globalCompositeOperation = 'source-in'; g.drawImage(a, 0, 0); g.globalCompositeOperation = 'source-over';
+  const a = document.createElement('canvas'); a.width = c.width; a.height = c.height; const q = a.getContext('2d'); q.imageSmoothingQuality = 'high'; q.fillStyle = '#fff'; q.fillRect(0, 0, a.width, a.height); paintArt(q, S, k, imgs); g.globalCompositeOperation = 'source-in'; g.drawImage(a, 0, 0); g.globalCompositeOperation = 'source-over';
   if (lines) { g.strokeStyle = '#8a8a8a'; g.lineWidth = 3; for (const l of n.cuts) { g.beginPath(); l.forEach(([x, y], i) => g[i ? 'lineTo' : 'moveTo'](x * k, y * k)); g.stroke(); } g.setLineDash([18, 14]); for (const [s, e] of n.folds) { g.beginPath(); g.moveTo(s[0] * k, s[1] * k); g.lineTo(e[0] * k, e[1] * k); g.stroke(); } g.setLineDash([]); }
   if (white) { g.globalCompositeOperation = 'destination-over'; g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height); } return c;
 }
@@ -582,7 +605,7 @@ $('bDxf').onclick = e => job(e.target, 'Preparando o corte…', async () => { co
 /* ---------- rascunho neste navegador ---------- */
 const idb = new Promise(r => { try { const q = indexedDB.open('canecas', 1); q.onupgradeneeded = () => { q.result.createObjectStore('rascunho'); q.result.createObjectStore('modelos'); }; q.onsuccess = () => r(q.result); q.onerror = () => r(null); } catch { r(null); } });
 const idbDo = async (st, mode, fn) => { const d = await idb; if (!d) return null; return new Promise(r => { try { const q = fn(d.transaction(st, mode).objectStore(st)); q.onsuccess = () => r(q.result); q.onerror = () => r(null); } catch { r(null); } }); };
-const usedKeys = s0 => { const s = plano(s0); return [...new Set([...s.layers, ...(s.emb?.layers || [])].map(l => l.img).concat(s.sImg).filter(Boolean))]; };
+const usedKeys = s0 => { const s = plano(s0); return [...new Set([...s.layers, ...(s.emb?.layers || [])].map(l => l.img || (doPc(l.font) ? l.font : '')).concat(s.sImg).filter(Boolean))]; };
 let dt = 0;
 function saveDraft() { clearTimeout(dt); dt = setTimeout(writeDraft, 500); }
 function writeDraft() { if (MODELO) return; const files = {}, other = tipo() === 'caixa' ? 'caneca' : 'caixa'; [...usedKeys(S), ...(stash[other] ? usedKeys(JSON.parse(stash[other])) : [])].forEach(k => { const i = imgs.get(k); if (i) files[k] = {blob: i.blob, asset: i.asset}; }); return idbDo('rascunho', 'readwrite', s => s.put({state: JSON.stringify(plano()), other: stash[other], files, id: currentId, grupo: grupoId, nome: $('nome').value}, 'atual')); }
@@ -642,7 +665,7 @@ async function cloudBlob(id) {
   const i = await new Promise((ok, no) => { const q = new Image(); q.crossOrigin = 'anonymous'; q.onload = () => ok(q); q.onerror = no; q.src = '/_blob/' + id; });
   const c = document.createElement('canvas'); c.width = i.naturalWidth; c.height = i.naturalHeight; c.getContext('2d').drawImage(i, 0, 0); return toBlob(c);
 }
-async function carrega(files) { for (const [k, f] of Object.entries(files || {})) if (!imgs.has(k)) { const b = f instanceof Blob ? f : SITE ? await nuvem.baixar(f) : await cloudBlob(f); imgs.set(k, {el: await toImg(b), blob: b, asset: f instanceof Blob ? undefined : f}); } }
+async function carrega(files) { for (const [k, f] of Object.entries(files || {})) if (!imgs.has(k)) { const b = f instanceof Blob ? f : SITE ? await nuvem.baixar(f) : await cloudBlob(f); await poeArq(k, b, f instanceof Blob ? undefined : f); } }
 async function openModel(m) {
   say('Abrindo ' + m.nome + '…');
   try { if (SITE && !m.state) m = {...m, ...await nuvem.modelo(m.id)};
@@ -685,6 +708,11 @@ function mostraLink(m, titulo) {
   abreDlg(titulo, nota(`${m.nome}: ${Object.keys(m.pub || {}).map(k => models.find(x => x.id === k)?.nome).filter(Boolean).join(', ') || 'clique em Atualizar link'}.`), nota('O cliente troca de modelo pelas setas e gira em 3D, mas não edita nem baixa. Mudou algo? Clique em Atualizar link: o endereço é sempre o mesmo.'), i, el('div', {className: 'btns'}, c, el('a', {className: 'btn', href: u, target: '_blank', rel: 'noopener', textContent: 'Ver como o cliente'}), fecha()), d);
 }
 /** Imagens menores para o cliente: abrem rápido e não servem para imprimir. */
+/** Para o link: o texto com fonte do computador vai como imagem, e o arquivo da fonte não sai do ateliê. */
+function semFontes(s0) {
+  const s = structuredClone(s0), ts = []; for (const l of [...s.layers, ...(s.emb?.layers || [])]) if (doPc(l.font)) { const [w, h] = layerSize(l, imgs), p = h * .5, t = {...l, r: 0, fx: false}, k = 'txt-' + l.id; ts.push({k, t, w: w + 2 * p, h: h + 2 * p}); Object.assign(l, {t: 'img', img: k, w: w + 2 * p}); delete l.font; delete l.text; }
+  return {s, fotos: max => Object.fromEntries(ts.map(({k, t, w, h}) => { const c = document.createElement('canvas'), e = max / Math.max(w, h); c.width = Math.max(1, Math.round(w * e)); c.height = Math.max(1, Math.round(h * e)); const g = c.getContext('2d'); g.translate(c.width / 2, c.height / 2); paintItem(g, t, e, imgs); let u = c.toDataURL('image/webp', .92); if (!u.startsWith('data:image/webp')) u = c.toDataURL('image/png'); return [k, u]; }))};
+}
 async function leves(max, s0 = S) { const o = {}; for (const k of usedKeys(s0)) { const im = imgs.get(k)?.el; if (!im) continue; const s = Math.min(1, max / Math.max(im.naturalWidth, im.naturalHeight)), c = document.createElement('canvas'); c.width = Math.max(1, Math.round(im.naturalWidth * s)); c.height = Math.max(1, Math.round(im.naturalHeight * s)); const g = c.getContext('2d'); g.imageSmoothingQuality = 'high'; g.drawImage(im, 0, 0, c.width, c.height); o[k] = c.toDataURL('image/webp', .88); if (!o[k].startsWith('data:image/webp')) o[k] = c.toDataURL('image/png'); } return o; }
 async function enviar() {
   if (!nuvem.temSenha()) return comSenha(enviar); if (!ready) return say('Seus modelos ainda estão abrindo. Tente em alguns segundos.');
@@ -692,7 +720,7 @@ async function enviar() {
   let g = null; const tinha = !!grupoAtual().link; await job($('lk'), tinha ? 'Atualizando o link…' : 'Gerando o link…', async () => {
     if (!salvo()) await gravar(false); const pub = grupoAtual().pub || {}, falta = models.filter(m => m.grupo === grupoId && pub[m.id] !== m.em); let n = 0;
     for (const m of falta) { say(`Enviando ${m.nome} (${++n} de ${falta.length})…`); let s0 = plano(); if (m.id !== currentId) { const d = await nuvem.modelo(m.id); s0 = JSON.parse(d.state); await carrega(d.files); }
-      let files; for (const px of [1600, 1200, 900, 600]) { files = await leves(px, s0); if (JSON.stringify(files).length < 3.4e6) break; } await nuvem.item(grupoId, {modelo: m.id, state: JSON.stringify(s0), files}); }
+      const {s: s1, fotos} = semFontes(s0); let files; for (const px of [1600, 1200, 900, 600]) { files = {...await leves(px, s1), ...fotos(px)}; if (JSON.stringify(files).length < 3.4e6) break; } await nuvem.item(grupoId, {modelo: m.id, state: JSON.stringify(s1), files}); }
     const f0 = mug.fold; if (isBox()) mug.setFold(1); const capa = shot(1200, 630, {...view, yaw: isBox() ? -.55 : view.yaw}).toDataURL('image/jpeg', .8); if (isBox()) mug.setFold(f0);
     g = await nuvem.publicar(grupoId, {capa}); grupos = [...grupos.filter(x => x.id !== g.id), g]; listModels(); say(tinha ? 'Link atualizado. O cliente já vê esta versão.' : 'Link criado.');
   }); if (g) mostraLink(g, tinha ? 'Link atualizado' : 'Link pronto para enviar');
@@ -720,7 +748,7 @@ async function abreCliente() {
 /* ---------- início ---------- */
 if (MODELO) await abreCliente(); else {
 const d0 = await idbDo('rascunho', 'readonly', s => s.get('atual'));
-if (d0?.state) { try { for (const [k, f] of Object.entries(d0.files)) imgs.set(k, {el: await toImg(f.blob), blob: f.blob, asset: f.asset}); const v = JSON.parse(d0.state); S = {...fresh(v.kind), ...v}; if (d0.other) stash[JSON.parse(d0.other).kind] = d0.other; currentId = d0.id; grupoId = d0.grupo || null; $('nome').value = d0.nome || ''; } catch { S = structuredClone(BASE); applyTemplate(TEMPLATES[0]); } }
+if (d0?.state) { try { for (const [k, f] of Object.entries(d0.files)) await poeArq(k, f.blob, f.asset); const v = JSON.parse(d0.state); S = {...fresh(v.kind), ...v}; if (d0.other) stash[JSON.parse(d0.other).kind] = d0.other; currentId = d0.id; grupoId = d0.grupo || null; $('nome').value = d0.nome || ''; } catch { S = structuredClone(BASE); applyTemplate(TEMPLATES[0]); } }
 else applyTemplate(TEMPLATES[0]);
 refreshAll(); drawTpls(); fit(); hist = [JSON.stringify(S)]; hi = 0; $('undo').disabled = $('redo').disabled = true; $('load').remove();
 loadFonts(true); openStore(); }
